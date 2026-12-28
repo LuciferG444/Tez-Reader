@@ -29,7 +29,7 @@ type window struct{ W, H int }
 
 func bookArg(args []string, dir string) string {
 	for _, a := range args {
-		if e := filepath.Ext(a); strings.EqualFold(e, ".epub") || strings.EqualFold(e, ".zip") {
+		if e := filepath.Ext(a); strings.EqualFold(e, ".epub") || strings.EqualFold(e, ".zip") || strings.EqualFold(e, ".pdf") {
 			if !filepath.IsAbs(a) {
 				a = filepath.Join(dir, a)
 			}
@@ -71,7 +71,7 @@ func main() {
 	cwd, _ := os.Getwd()
 	first := bookArg(os.Args[1:], cwd)
 	filter := []runtime.FileFilter{{DisplayName: "EPUB books (*.epub)", Pattern: "*.epub"}}
-	readable := []runtime.FileFilter{{DisplayName: "Books (*.epub, *.zip)", Pattern: "*.epub;*.zip"}}
+	readable := []runtime.FileFilter{{DisplayName: "Books (*.epub, *.pdf, *.zip)", Pattern: "*.epub;*.pdf;*.zip"}}
 	s.Startup = func() (p string) { once.Do(func() { p = first }); return }
 	s.PickOpen = func() (string, error) {
 		return runtime.OpenFileDialog(ctx, runtime.OpenDialogOptions{Title: "Open a book", Filters: readable})

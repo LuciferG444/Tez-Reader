@@ -15,6 +15,7 @@ import (
 	"net/url"
 	"os"
 	"path"
+	"regexp"
 	"strings"
 	"sync"
 	"unicode"
@@ -23,6 +24,8 @@ import (
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/charset"
 	"golang.org/x/text/encoding/simplifiedchinese"
+
+	"tezreader/pdf"
 )
 
 const maxEntry = 128 << 20
@@ -47,6 +50,10 @@ type Book struct {
 	Spine                 []Item
 	TOC                   []TOC
 
+	// Original is the PDF this book was made from, until the library has a copy.
+	Original []byte
+	Scan     bool // a PDF of page pictures without text
+
 	file io.Closer
 	src  io.ReaderAt
 	size int64
@@ -70,6 +77,7 @@ type container struct {
 }
 
 type opf struct {
+	IDs     []string `xml:"metadata>identifier"`
 	Title   []string `xml:"metadata>title"`
 	Creator []string `xml:"metadata>creator"`
 	Lang    []string `xml:"metadata>language"`
@@ -126,6 +134,8 @@ func (b *Book) CopyTo(file string) error {
 	}
 	return err
 }
+
+var hexID = regexp.MustCompile(`^[0-9a-f]{16}$`)
 
 func hash(s string) []byte { h := sha1.Sum([]byte(s)); return h[:8] }
 
@@ -185,6 +195,14 @@ func read(r io.ReaderAt, size int64, f io.Closer) (*Book, error) {
 		return nil, fmt.Errorf("the EPUB package file is damaged: %w", err)
 	}
 	b.Title, b.Author, b.Lang = first(o.Title), strings.Join(trimAll(o.Creator), ", "), first(o.Lang)
+	for _, x := range o.IDs {
+		if id, ok := strings.CutPrefix(strings.TrimSpace(x), pdf.IDPrefix); ok && hexID.MatchString(id) {
+			b.ID = id
+		}
+	}
+	for _, m := range o.Meta {
+		b.Scan = b.Scan || m.Name == "tez-scan"
+	}
 	if b.Title == looseTitle { // made by pack: it takes the name of its file
 		b.Title, b.loose = "", true
 	}
