@@ -101,6 +101,11 @@ func Save(p string, v any) error {
 	if err != nil {
 		return err
 	}
+	return SaveBytes(p, b)
+}
+
+// SaveBytes is Save for a file that is not JSON.
+func SaveBytes(p string, b []byte) error {
 	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
 		return err
 	}

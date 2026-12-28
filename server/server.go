@@ -33,6 +33,7 @@ import (
 	"tezreader/rules"
 	"tezreader/store"
 	"tezreader/voice"
+	"tezreader/write"
 )
 
 type Settings struct {
@@ -74,6 +75,11 @@ type Server struct {
 	castMu sync.Mutex
 	casts  map[string]*bookCast
 
+	Desk     *write.Desk
+	editMu   sync.Mutex
+	edit     *editJob
+	reviewMu sync.Mutex
+
 	artMu sync.Mutex
 	art   *artJob
 	Draw  func(context.Context, ai.Config, ai.Drawing) ([]byte, error)
@@ -98,6 +104,7 @@ func New(dir, lib string, ui fs.FS) (*Server, error) {
 	if err := s.openLibrary(lib); err != nil {
 		return nil, err
 	}
+	s.Desk = write.New(func() string { return s.St.Root() })
 	s.routes()
 	return s, nil
 }
@@ -610,6 +617,7 @@ func (s *Server) routes() {
 	})
 	s.voiceRoutes()
 	s.artRoutes()
+	s.writeRoutes()
 	files := http.FileServerFS(s.ui)
 	s.mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) { files.ServeHTTP(w, r) })
 }

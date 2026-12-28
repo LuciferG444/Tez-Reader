@@ -32,6 +32,7 @@ const statusOf = b => b.status || (b.progress.frac >= 0.995 ? 'finished' : b.pro
 const inView = (b, [k, v]) => k === 'all' || (k === 'status' ? statusOf(b) === v : (b.collections || []).includes(v))
 const pctOf = b => b.progress.frac >= 0.995 ? 100 : Math.floor(b.progress.frac * 100)
 async function library () {
+  await leaveWriter()
   await flush()
   narStop()
   await refreshShelf() // first, so the old progress never shows
@@ -119,8 +120,8 @@ async function opening (what) {
   let busy = true; const t = setInterval(() => total().catch(() => {}), 500)
   try { return await what } finally { busy = false; clearInterval(t); if (shown) $('#toast').hidden = true }
 }
-const pick = run(async () => { const v = await opening(api('pick', {})); if (v) show(v) })
-async function openBook (q) { show(await opening(api('open', q))) }
+const pick = run(async () => { const v = await opening(api('pick', {})); if (v) { await leaveWriter(); show(v) } })
+async function openBook (q) { const v = await opening(api('open', q)); await leaveWriter(); show(v) }
 function choose (v) {
   const base = n => n.split('/').pop().replace(/\.(epub|pdf)$/i, '')
   const list = h('div')
@@ -277,7 +278,7 @@ function selected () {
 }
 function hideSel () { $('#seltools').hidden = true }
 document.addEventListener('mouseup', e => {
-  if (e.target.closest('#seltools,dialog,.side,.chnote')) return
+  if (inWriter || e.target.closest('#seltools,dialog,.side,.chnote')) return
   setTimeout(() => {
     const s = book && !editing && !orig && selected(); const t = $('#seltools')
     if (!s || !s.text) return hideSel()
@@ -588,7 +589,7 @@ function sample () { const e = $('#sample'); if (e) { e.style.background = shown
 const exportBook = run(async () => { toast('Saving…'); const v = await api('export', { b: book.id }); toast(v ? 'Saved to ' + v.path : 'Not saved.') })
 
 /* ---------- wiring ---------- */
-$('#lib-open').onclick = pick; $('#lib-names').onclick = libNames; $('#lib-ai').onclick = () => aiSetup(); $('#lib-look').onclick = libLook; $('#lib-voice').onclick = libVoice; $('#b-listen').onclick = narToggle
+$('#lib-open').onclick = pick; $('#lib-write').onclick = enterWriter; $('#lib-names').onclick = libNames; $('#lib-ai').onclick = () => aiSetup(); $('#lib-look').onclick = libLook; $('#lib-voice').onclick = libVoice; $('#b-listen').onclick = narToggle
 $('#b-lib').onclick = run(library); $('#b-mark').onclick = () => toggleMark(); $('#b-toc').onclick = toggleToc
 for (const p of ['search', 'names', 'notes', 'art', 'ai', 'look']) $('#b-' + p).onclick = () => openPanel(p)
 $('#b-look').after(h('button', { id: 'b-export', className: 'quiet', title: 'Save a new EPUB with every edit, translation, word fix and picture', onclick: exportBook }, 'Export'))
@@ -608,7 +609,7 @@ function drawWin () {
   for (const w of document.querySelectorAll('.win')) {
     w.replaceChildren(...[full && winButton('Minimize', 'Minimize', 'M2 7h10', () => r.WindowMinimise()),
       full ? winButton('Exit full screen', 'Exit full screen (F11)', 'M5 1v4H1M9 1v4h4M5 13V9H1M9 13V9h4', fullscreen) : winButton('Full screen', 'Full screen (F11)', 'M1 5V1h4M13 5V1H9M1 9v4h4M13 9v4H9', fullscreen),
-      full && winButton('Close', 'Close Tez Reader', 'M2 2l10 10M12 2L2 12', run(async () => { await flush(); r.Quit() }), 'shut')].filter(Boolean))
+      full && winButton('Close', 'Close Tez Reader', 'M2 2l10 10M12 2L2 12', run(async () => { await flush(); await wFlush(); r.Quit() }), 'shut')].filter(Boolean))
   }
 }
 const fullscreen = run(async () => { const r = window.runtime; if (!r) return; full = !(await r.WindowIsFullscreen()); if (full) r.WindowFullscreen(); else r.WindowUnfullscreen(); drawWin() })
@@ -617,6 +618,7 @@ function zoom (d) { ui.size = Math.max(13, Math.min(34, ui.size + d)); relook();
 document.addEventListener('keydown', e => {
   if (e.ctrlKey && e.key.toLowerCase() === 'o') { e.preventDefault(); pick(); return }
   if (e.key === 'F11') { e.preventDefault(); fullscreen(); return }
+  if (inWriter) { wKeys(e); return }
   if (!book || $('#dlg').open) return
   if (editing) { if (e.key === 'Escape') stopEdit(false); else if (e.key === 'Enter' && e.ctrlKey) { e.preventDefault(); stopEdit(true) } return }
   if (e.ctrlKey) {
@@ -639,7 +641,7 @@ run(async () => {
   Object.assign(ui, s.ui || {}); look()
   window.runtime?.EventsOn('open', openPath); drawWin()
   if (start) await openPath(start)
-  if (!book) await library()
+  if (!book) await (ui.room === 'writer' ? enterWriter() : library())
   if ((await api('folder')).lost && !book) await folderBox()
   poll(); artPoll()
 })()

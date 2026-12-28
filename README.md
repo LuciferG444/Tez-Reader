@@ -1,6 +1,6 @@
 # Tez Reader
 
-A fast novel reader for Windows. It opens EPUB and PDF books, fixes wrong names and words across a whole novel, translates chapters with the AI tool you already use, and reads aloud offline.
+A fast novel reader for Windows. It opens EPUB and PDF books, fixes wrong names and words across a whole novel, translates chapters with the AI tool you already use, and reads aloud offline. It also has a separate place to write your own novels.
 
 ![Reading a novel with the chapter list and notes open](docs/reading.png)
 
@@ -50,10 +50,22 @@ A fast novel reader for Windows. It opens EPUB and PDF books, fixes wrong names 
 - Every novel has its own folder in `Tez Reader Library` in your home folder, with a copy of the book and your edits, notes, bookmarks and pictures. You can move the library anywhere.
 - **Export** saves a new EPUB with your edits, translations, word fixes and pictures in it.
 
+### Be a Writer
+- Your own novels, in their own library, grouped as Writing, Ideas, On hold, Finished or Dropped.
+- A clean page with the usual tools: bold, italics, headings, quotes, scene breaks, footnotes, find and replace, word counts and a daily goal. **Focus** hides everything but the page.
+- Everything is saved as you type. Earlier versions of each chapter are kept, and deleted chapters can be brought back.
+- The AI editor suggests corrections, and you accept or reject each one. It can also tighten the text, follow your own request or give feedback.
+- A page for each character, loose notes, and a name generator for many kinds of names that works offline.
+- Pictures of scenes and characters, and a cover.
+- **Export** saves the novel as an EPUB.
+
+![The writing page with suggestions from the AI editor](docs/writer.png)
+
 ## Your files and privacy
 
 - Your original book files are never changed.
 - Books, notes and settings stay on your PC. Text is sent out only when you use an online AI tool, and then only the part you chose, with the names the app has collected for that novel. If you ask AI to find how a character looks, the app picks the passages that describe them and sends those.
+- In Be a Writer, the AI editor gets the paragraphs you ask about, the novel's title and your character list.
 - API keys are stored encrypted with your Windows sign-in.
 
 ## How to use it
@@ -79,6 +91,15 @@ A fast novel reader for Windows. It opens EPUB and PDF books, fixes wrong names 
 | `O` | Show the original text |
 | `F11` | Full screen |
 | `Esc` | Close a panel, or go back to the library |
+
+In Be a Writer:
+
+| Key | Action |
+| --- | --- |
+| `Ctrl` + `B` / `I` / `U` | Bold, italics, underline |
+| `Ctrl` + `Shift` + `N` | Footnote |
+| `Ctrl` + `F` | Find and replace |
+| `F9` | Focus |
 
 ## Known limits
 
@@ -120,6 +141,7 @@ The backend is Go. The interface is plain HTML, CSS and JavaScript, shown with [
 | `cast/` | Guesses who speaks each line |
 | `voice/` | Downloads and runs the offline voices |
 | `store/` | Keeps the library, one folder per novel |
+| `write/` | Keeps the novels you write and exports them |
 | `server/` | Connects the interface to everything above |
 | `frontend/` | The interface |
 
@@ -131,6 +153,7 @@ Tez Reader is released under the [MIT licence](LICENSE). The libraries it uses k
 
 - [Wails](https://github.com/wailsapp/wails), MIT
 - [PDFium](https://pdfium.googlesource.com/pdfium/), Apache 2.0, through [go-pdfium](https://github.com/klippa-app/go-pdfium), MIT
+- [Literata](https://github.com/googlefonts/literata) typeface, SIL Open Font License 1.1
 
 The offline voices are not part of this repository. The app downloads them when you ask for them:
 

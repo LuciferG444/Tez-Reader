@@ -38,10 +38,20 @@ function onScreen () {
   return l.length ? l : [n]
 }
 const artReq = tool => ({ b: book.id, who: artWhat === 'who' ? artWho.trim() : '', ch: artWhat === 'who' ? ch : artCh, blocks: artBlocks || [], extra: artExtra, style: art.style, shape: ui.artShape || 'tall', tool })
+// The choices that are the same for every picture.
+const artTool = ts => ui.artTool || (ts.find(t => DRAWERS.includes(t.id) && t.kind === 'cli' && t.found) || { id: 'manual' }).id
+function artFields (album, can, tool, extra, setExtra, again) {
+  return [field('Style', h('select', { onchange: e => { album.style = e.target.value } }, !album.style && h('option', { value: '', selected: true }, 'Let the AI choose'), Object.entries(STYLES).map(([n, s]) => h('option', { value: s, selected: s === album.style }, n)), album.style && h('option', { value: '' }, 'Let the AI choose'))),
+    h('div', { className: 'f' }, h('span', {}, 'Shape')), seg([['tall', 'Tall'], ['wide', 'Wide'], ['square', 'Square']], ui.artShape || 'tall', v => { ui.artShape = v; saveUI() }),
+    field('Anything else (optional)', h('textarea', { value: extra, placeholder: 'Example: at night, seen from behind', oninput: e => setExtra(e.target.value) })),
+    field('Made by', h('select', { onchange: e => { ui.artTool = e.target.value; saveUI(); again() } }, can.map(t => h('option', { value: t.id, selected: t.id === tool }, t.name + (t.kind === 'cli' && !t.found ? ' (not installed)' : ''))), h('option', { value: 'manual', selected: tool === 'manual' }, 'Any chat app (copy and paste)')))]
+}
+const artCost = cur => h('p', { className: 'note' }, cur.kind === 'api' ? 'This is charged to your API account.' : `Uses your ${cur.id === 'codex' ? 'ChatGPT' : 'Google'} plan. Pictures use up a plan's limit faster than text.`)
+const readFile = f => new Promise((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(r.result.split(',')[1]); r.onerror = () => reject(new Error('The picture could not be read.')); r.readAsDataURL(f) })
 async function pArt () {
   const [ts, people] = await Promise.all([getTools(), artWhat === 'who' ? api('cast?b=' + book.id).catch(() => []) : []])
   const can = ts.filter(t => DRAWERS.includes(t.id))
-  const tool = ui.artTool || (can.find(t => t.kind === 'cli' && t.found) || { id: 'manual' }).id
+  const tool = artTool(ts)
   const cur = can.find(t => t.id === tool)
   if (artWhat === 'scene' && !artBlocks) { artBlocks = onScreen(); artCh = ch }
   const out = ['Pictures', seg([['scene', 'A scene'], ['who', 'A character']], artWhat, v => { artWhat = v; artBlocks = null; drawPanel() })]
@@ -61,15 +71,12 @@ async function pArt () {
       }) }, 'Find it in the novel with AI')), h('p', { className: 'note' }, `This description is used in every picture with ${artWho}, so they look the same each time.`))
     }
   }
-  out.push(field('Style', h('select', { onchange: e => { art.style = e.target.value } }, !art.style && h('option', { value: '', selected: true }, 'Let the AI choose'), Object.entries(STYLES).map(([n, s]) => h('option', { value: s, selected: s === art.style }, n)), art.style && h('option', { value: '' }, 'Let the AI choose'))),
-    h('div', { className: 'f' }, h('span', {}, 'Shape')), seg([['tall', 'Tall'], ['wide', 'Wide'], ['square', 'Square']], ui.artShape || 'tall', v => { ui.artShape = v; saveUI() }),
-    field('Anything else (optional)', h('textarea', { value: artExtra, placeholder: 'Example: at night, seen from behind', oninput: e => { artExtra = e.target.value } })),
-    field('Made by', h('select', { onchange: e => { ui.artTool = e.target.value; saveUI(); drawPanel() } }, can.map(t => h('option', { value: t.id, selected: t.id === tool }, t.name + (t.kind === 'cli' && !t.found ? ' (not installed)' : ''))), h('option', { value: 'manual', selected: tool === 'manual' }, 'Any chat app (copy and paste)'))))
+  out.push(...artFields(art, can, tool, artExtra, v => { artExtra = v }, drawPanel))
   const mine = artJob && artJob.status === 'drawing'
   if (tool === 'manual') out.push(manualArt())
   else if (cur && !cur.found) out.push(h('p', { className: 'err' }, cur.name + ' is not installed on this PC.'), h('div', { className: 'acts' }, h('button', { onclick: aiSetup }, 'Set it up')))
   else {
-    out.push(h('p', { className: 'note' }, cur.kind === 'api' ? 'This is charged to your API account.' : `Uses your ${cur.id === 'codex' ? 'ChatGPT' : 'Google'} plan. Pictures use up a plan's limit faster than text.`),
+    out.push(artCost(cur),
       h('div', { className: 'acts' }, h('button', { className: 'main', disabled: mine, onclick: run(makePic) }, 'Make picture'), mine && h('button', { onclick: run(async () => { await api('art/cancel', {}); artPoll() }) }, 'Cancel'), h('span', { className: 'note', id: 'art-time' })))
     if (artJob?.status === 'failed' && artJob.book === book.id) out.push(h('p', { className: 'err' }, artJob.error))
   }
@@ -80,7 +87,7 @@ async function pArt () {
 }
 async function makePic () {
   if (artWhat === 'who' && !artWho.trim()) throw new Error('Choose a character first.')
-  artJob = await api('art/draw', artReq(ui.artTool || (await getTools()).find(t => DRAWERS.includes(t.id) && t.kind === 'cli' && t.found)?.id)); artPoll(); drawPanel()
+  artJob = await api('art/draw', artReq(artTool(await getTools()))); artPoll(); drawPanel()
 }
 function manualArt () {
   const file = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: run(async e => { const f = e.target.files[0]; if (f) await addPic(f) }) })
@@ -89,7 +96,7 @@ function manualArt () {
 }
 async function addPic (f) {
   if (artWhat === 'who' && !artWho.trim()) throw new Error('Choose a character first.')
-  const data = await new Promise((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(r.result.split(',')[1]); r.onerror = () => reject(new Error('The picture could not be read.')); r.readAsDataURL(f) })
+  const data = await readFile(f)
   const p = await api('art/add', { ...artReq('manual'), data }); setArt(await api('art?b=' + book.id)); picBox(p.id)
 }
 document.addEventListener('paste', e => {
@@ -107,6 +114,7 @@ const artPoll = run(async () => {
   if (artJob.status === 'drawing') { artT = setTimeout(artPoll, 1000); return }
   if (was !== 'drawing' || artSeen === artJob.id) return
   artSeen = artJob.id
+  if (W && W.id === artJob.book) return wArtDone(artJob)
   if (book?.id !== artJob.book) { if (artJob.status === 'done') toast('Your picture is ready. Open the novel, then Pictures.'); return }
   if (artJob.status === 'done') { setArt(await api('art?b=' + book.id)); if (editing || $('#dlg').open || document.activeElement?.matches('textarea,input')) toast('Your picture is ready in Pictures.'); else picBox(artJob.picture); return }
   if (panel === 'art') drawPanel(); else if (artJob.status === 'failed') toast(artJob.error)
