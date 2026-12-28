@@ -330,6 +330,7 @@ func (s *Server) controlJob(act string) error {
 // already saved.
 func (s *Server) Stop() {
 	s.Voice.Stop()
+	s.stopDrawing()
 	defer s.copies.Wait()
 	_ = s.controlJob("cancel")
 	s.jobMu.Lock()

@@ -122,7 +122,8 @@ func Complete(ctx context.Context, c Config, system, user string) (string, error
 	defer cancel()
 	switch c.Provider {
 	case "claude", "codex", "agy":
-		return runCLI(ctx, c, system, user)
+		reply, _, err := runCLI(ctx, c, system, user, nil)
+		return reply, err
 	case "anthropic":
 		return runAnthropic(ctx, c, system, user)
 	case "ollama", "lmstudio", "openai", "gemini":
@@ -155,19 +156,21 @@ func safeModel(m string) bool {
 	return !strings.HasPrefix(m, "-")
 }
 
-func runCLI(ctx context.Context, c Config, system, user string) (string, error) {
+// runCLI returns the reply and everything the tool printed. With pic set, the
+// tool is asked for a picture and may answer without words.
+func runCLI(ctx context.Context, c Config, system, user string, pic *Drawing) (string, string, error) {
 	bin := locate(c.Provider)
 	t := spec(c.Provider)
 	if bin == "" {
-		return "", fatal("%s is not installed on this PC. Open Settings for the install command", t.Name)
+		return "", "", fatal("%s is not installed on this PC. Open Settings for the install command", t.Name)
 	}
 	if !safeModel(c.Model) {
-		return "", fatal("the model name %q is not valid", c.Model)
+		return "", "", fatal("the model name %q is not valid", c.Model)
 	}
 	// An empty folder: the tool has no files of the person's to look at.
 	dir, err := os.MkdirTemp("", "tezreader-")
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	defer os.RemoveAll(dir)
 	// All novel text goes through stdin or files, never the command line.
@@ -177,12 +180,26 @@ func runCLI(ctx context.Context, c Config, system, user string) (string, error) 
 	case "claude":
 		sys := filepath.Join(dir, "system.txt")
 		if err := os.WriteFile(sys, []byte(system), 0o600); err != nil {
-			return "", err
+			return "", "", err
 		}
 		stdin = user
 		args = []string{"-p", "--output-format", "json", "--tools", "", "--strict-mcp-config", "--no-session-persistence", "--system-prompt-file", sys}
 	case "codex":
-		args = []string{"exec", "--skip-git-repo-check", "--ephemeral", "--sandbox", "read-only", "-o", filepath.Join(dir, "reply.txt")}
+		args = []string{"exec"}
+		if pic != nil {
+			for i, r := range pic.Refs {
+				p := filepath.Join(dir, fmt.Sprintf("reference%d.jpg", i+1))
+				if err := os.WriteFile(p, r, 0o600); err != nil {
+					return "", "", err
+				}
+				args = append(args, "-i", p)
+			}
+			// The printed events name the folder that the picture is saved in.
+			args = append(args, "--json")
+		} else {
+			args = append(args, "--ephemeral")
+		}
+		args = append(args, "--skip-git-repo-check", "--sandbox", "read-only", "-o", filepath.Join(dir, "reply.txt"))
 	case "agy":
 		b, _ := json.Marshal(map[string]any{"event": "user", "message": map[string]string{"content": stdin}})
 		stdin = string(b) + "\n"
@@ -203,7 +220,7 @@ func runCLI(ctx context.Context, c Config, system, user string) (string, error) 
 	cmd.WaitDelay = 3 * time.Second
 	err = cmd.Run()
 	if ctx.Err() != nil {
-		return "", ctx.Err()
+		return "", "", ctx.Err()
 	}
 	reply, msg := "", ""
 	switch c.Provider {
@@ -221,8 +238,21 @@ func runCLI(ctx context.Context, c Config, system, user string) (string, error) 
 		}
 	case "codex":
 		b, _ := os.ReadFile(filepath.Join(dir, "reply.txt"))
-		if reply = string(b); reply == "" {
+		if reply = string(b); reply == "" && pic == nil {
 			reply = stdout.String()
+		}
+		if err != nil && pic != nil { // with --json the reason is an event
+			for _, l := range bytes.Split(stdout.Bytes(), []byte("\n")) {
+				var ev struct {
+					Message string `json:"message"`
+					Error   struct {
+						Message string `json:"message"`
+					} `json:"error"`
+				}
+				if json.Unmarshal(l, &ev) == nil && ev.Message+ev.Error.Message != "" {
+					msg = ev.Message + ev.Error.Message
+				}
+			}
 		}
 	case "agy":
 		for _, l := range bytes.Split(stdout.Bytes(), []byte("\n")) {
@@ -241,8 +271,8 @@ func runCLI(ctx context.Context, c Config, system, user string) (string, error) 
 			}
 		}
 	}
-	if err == nil && msg == "" && strings.TrimSpace(reply) != "" {
-		return reply, nil
+	if err == nil && msg == "" && (strings.TrimSpace(reply) != "" || pic != nil) {
+		return reply, stdout.String(), nil
 	}
 	if msg == "" {
 		msg = tail(stderr.String())
@@ -250,7 +280,7 @@ func runCLI(ctx context.Context, c Config, system, user string) (string, error) 
 	if msg == "" && err != nil {
 		msg = err.Error()
 	}
-	return "", explain(t, msg)
+	return "", "", explain(t, msg)
 }
 
 func tail(s string) string {

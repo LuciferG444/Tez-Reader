@@ -71,7 +71,11 @@ func dedupe(in []html.Attribute) []html.Attribute {
 
 // Export writes a new EPUB with all edits, translations and word rules applied.
 // Files that did not change are copied byte for byte.
-func (b *Book) Export(dst string, edits func(ch int) map[int]Edit, m *rules.Matcher, title func(string, int) string, lang string) (err error) {
+func (b *Book) Export(dst string, edits func(ch int) map[int]Edit, m *rules.Matcher, title func(string, int) string, lang string, pics []Pic) (err error) {
+	inCh := map[int][]Pic{}
+	for _, p := range pics {
+		inCh[p.Ch] = append(inCh[p.Ch], p)
+	}
 	tmp, err := os.CreateTemp(filepath.Dir(dst), ".tez-*.tmp")
 	if err != nil {
 		return err
@@ -103,7 +107,7 @@ func (b *Book) Export(dst string, edits func(ch int) map[int]Edit, m *rules.Matc
 			if isCh {
 				ed = edits(ch)
 			}
-			if len(ed) == 0 && m.Empty() && name != b.NavPath && !b.loose {
+			if len(ed) == 0 && len(inCh[ch]) == 0 && m.Empty() && name != b.NavPath && !b.loose {
 				break
 			}
 			raw, e := ReadEntry(z)
@@ -120,7 +124,9 @@ func (b *Book) Export(dst string, edits func(ch int) map[int]Edit, m *rules.Matc
 				}
 			}
 			if isCh {
-				Overlay(Blocks(doc), ed, m)
+				bl := Blocks(doc)
+				Overlay(bl, ed, m)
+				b.placePics(bl, name, inCh[ch])
 			}
 			if data, err = xhtml(doc); err != nil {
 				return err
@@ -131,18 +137,21 @@ func (b *Book) Export(dst string, edits func(ch int) map[int]Edit, m *rules.Matc
 				return e
 			}
 			data = b.exportNCX(raw, title)
-		case name == b.OPF && b.loose:
+		case name == b.OPF && (b.loose || lang != "" || len(pics) > 0):
 			raw, e := ReadEntry(z)
 			if e != nil {
 				return e
 			}
-			data = bytes.Replace(raw, []byte(looseTitle), []byte(escape(b.Title)), 1)
-		case name == b.OPF && lang != "":
-			raw, e := ReadEntry(z)
-			if e != nil {
-				return e
+			if data = raw; b.loose {
+				data = bytes.Replace(data, []byte(looseTitle), []byte(escape(b.Title)), 1)
 			}
-			data = opfLang.ReplaceAll(toUTF8(raw), []byte("${1}"+escape(lang)+"${2}"))
+			if lang != "" || len(pics) > 0 {
+				data = toUTF8(data)
+			}
+			if lang != "" {
+				data = opfLang.ReplaceAll(data, []byte("${1}"+escape(lang)+"${2}"))
+			}
+			data = listPics(data, pics)
 		}
 		if data == nil {
 			if name != z.Name {
@@ -156,6 +165,19 @@ func (b *Book) Export(dst string, edits func(ch int) map[int]Edit, m *rules.Matc
 			}
 		}
 		w, e := zw.CreateHeader(&zip.FileHeader{Name: name, Method: zip.Deflate, Modified: z.Modified})
+		if e != nil {
+			return e
+		}
+		if _, err = w.Write(data); err != nil {
+			return err
+		}
+	}
+	for _, p := range pics {
+		data, e := os.ReadFile(p.File)
+		if e != nil {
+			return e
+		}
+		w, e := zw.CreateHeader(&zip.FileHeader{Name: b.picPath(p), Method: zip.Store})
 		if e != nil {
 			return e
 		}

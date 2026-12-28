@@ -136,7 +136,7 @@ function choose (v) {
 function show (v) {
   if (v.choose) return choose(v)
   narStop()
-  book = v.book; toc = v.toc; marks = v.marks; edited = new Set(v.edited); cache.clear(); orig = false; sel = []
+  book = v.book; toc = v.toc; marks = v.marks; edited = new Set(v.edited); cache.clear(); orig = false; sel = []; artOpen()
   $('#b-orig').setAttribute('aria-pressed', false)
   $('#library').hidden = true; $('#reader').hidden = false; $('#toc').hidden = true; closePanel()
   load(Math.min(book.progress.ch, book.chapters - 1), { block: book.progress.block })
@@ -168,7 +168,7 @@ async function load (i, to = {}) {
   page.classList.toggle('long', c.blocks > 400 && ui.mode === 'scroll')
   page.innerHTML = c.html
   if (i < book.chapters - 1 && ui.mode === 'scroll') page.append(h('div', { className: 'endnav' }, h('button', { className: 'main', onclick: () => load(i + 1) }, 'Next chapter')))
-  drawMarks(); layout()
+  drawMarks(); drawPics(); layout()
   if (to.end) goEnd()
   else if (to.frag) { const t = document.getElementById('x-' + to.frag); t ? goEl(t) : goTop() } else if (to.block) goBlock(to.block, to.mark)
   else goTop()
@@ -253,6 +253,7 @@ function toggleToc () { const p = place().block; const t = $('#toc'); t.hidden =
 $('#page').addEventListener('click', e => {
   const n = e.target.closest('mark.nt'); const m = n && marks.find(x => x.id === n.dataset.note)
   if (m && !editing && !e.target.closest('a') && getSelection().isCollapsed) { setTimeout(() => showNote(m, n)); return }
+  const f = e.target.closest('figure.pic'); if (f && !editing) { picBox(f.dataset.pic); return }
   const a = e.target.closest('a'); if (!a || editing) return
   e.preventDefault()
   if (a.dataset.ext) run(() => api('browse', { url: a.dataset.ext }))()
@@ -282,7 +283,7 @@ document.addEventListener('mouseup', e => {
     if (!s || !s.text) return hideSel()
     const short = s.text.length <= 80 && !s.text.includes('\n')
     const go = (mode) => () => { sel = s.blocks; hideSel(); if (mode) { ui.task = mode; saveUI() } aiScope = 'sel'; openPanel('ai') }
-    t.replaceChildren(...[short && h('button', { onclick: () => { hideSel(); fixWord({ find: s.text }) } }, 'Fix word'), h('button', { onclick: () => { hideSel(); startEdit(s.blocks[0]) } }, 'Edit'), h('button', { onclick: () => { hideSel(); editNote({ ch, ...s.at, quote: s.text.replace(/\s+/g, ' ') }) } }, 'Note'), h('button', { title: 'Read aloud from here', onclick: () => { hideSel(); narStart(ch, s.blocks[0]) } }, 'Listen'), ui.cast && h('button', { title: 'Choose who says this line', onclick: () => { hideSel(); speakerOf(s.blocks) } }, 'Speaker'), h('button', { onclick: go('translate') }, 'Translate'), h('button', { onclick: go('fix') }, 'Improve with AI'), edited.has(ch) && h('button', { onclick: run(async () => { hideSel(); for (const b of s.blocks) await api('revert', { b: book.id, ch, block: b }); changed([ch]); await reload(); refreshToc() }) }, 'Undo changes')].filter(Boolean))
+    t.replaceChildren(...[short && h('button', { onclick: () => { hideSel(); fixWord({ find: s.text }) } }, 'Fix word'), h('button', { onclick: () => { hideSel(); startEdit(s.blocks[0]) } }, 'Edit'), h('button', { onclick: () => { hideSel(); editNote({ ch, ...s.at, quote: s.text.replace(/\s+/g, ' ') }) } }, 'Note'), h('button', { title: 'Read aloud from here', onclick: () => { hideSel(); narStart(ch, s.blocks[0]) } }, 'Listen'), ui.cast && h('button', { title: 'Choose who says this line', onclick: () => { hideSel(); speakerOf(s.blocks) } }, 'Speaker'), h('button', { onclick: go('translate') }, 'Translate'), h('button', { title: 'Make a picture of this scene', onclick: () => { hideSel(); artScene(s.blocks) } }, 'Picture'), h('button', { onclick: go('fix') }, 'Improve with AI'), edited.has(ch) && h('button', { onclick: run(async () => { hideSel(); for (const b of s.blocks) await api('revert', { b: book.id, ch, block: b }); changed([ch]); await reload(); refreshToc() }) }, 'Undo changes')].filter(Boolean))
     t.hidden = false
     t.style.left = Math.max(8, Math.min(innerWidth - t.offsetWidth - 8, s.rect.left + s.rect.width / 2 - t.offsetWidth / 2)) + 'px'
     t.style.top = (s.rect.top > 100 ? s.rect.top - t.offsetHeight - 8 : Math.min(innerHeight - 60, s.rect.bottom + 8)) + 'px'
@@ -352,13 +353,13 @@ async function rulesChanged () { changed(); if (book) { await reload(); refreshT
 /* ---------- panels ---------- */
 let libAgain = null // the settings dialog open over the library
 const redraw = () => book ? drawPanel() : libAgain()
-function closePanel () { panel = ''; $('#panel').hidden = true; for (const b of ['search', 'names', 'notes', 'ai', 'look']) $('#b-' + b).setAttribute('aria-pressed', false) }
+function closePanel () { panel = ''; $('#panel').hidden = true; for (const b of ['search', 'names', 'notes', 'art', 'ai', 'look']) $('#b-' + b).setAttribute('aria-pressed', false) }
 function openPanel (p) {
   const at = place().block; const same = panel === p && !(p === 'ai' && aiScope === 'sel'); closePanel()
   if (!same) { panel = p; $('#panel').hidden = false; $('#b-' + p)?.setAttribute('aria-pressed', true); drawPanel() }
   layout(); goBlock(at)
 }
-const drawPanel = run(async () => { const p = panel; const k = await ({ search: pSearch, names: pNames, notes: pNotes, ai: pAI, look: pLook, voice: pVoice })[p](); if (panel === p) $('#panel').replaceChildren(h('h2', {}, k[0], h('button', { className: 'quiet', title: 'Close', onclick: () => openPanel(p) }, '✕')), ...k.slice(1).filter(Boolean)) })
+const drawPanel = run(async () => { const p = panel; const k = await ({ search: pSearch, names: pNames, notes: pNotes, art: pArt, ai: pAI, look: pLook, voice: pVoice })[p](); if (panel === p) $('#panel').replaceChildren(h('h2', {}, k[0], h('button', { className: 'quiet', title: 'Close', onclick: () => openPanel(p) }, '✕')), ...k.slice(1).filter(Boolean)) })
 const field = (label, el) => h('label', { className: 'f' }, h('span', {}, label), el)
 const seg = (opts, val, on) => { const d = h('div', { className: 'seg' }); const draw = () => d.replaceChildren(...opts.map(([v, t]) => h('button', { type: 'button', 'aria-pressed': String(v === val), onclick: () => { val = v; draw(); on(v) } }, t))); draw(); return d }
 const range = (label, k, min, max, st) => field(label, h('input', { type: 'range', min, max, step: st, value: ui[k], oninput: e => { ui[k] = +e.target.value; relook() } }))
@@ -589,8 +590,8 @@ const exportBook = run(async () => { toast('Saving…'); const v = await api('ex
 /* ---------- wiring ---------- */
 $('#lib-open').onclick = pick; $('#lib-names').onclick = libNames; $('#lib-ai').onclick = () => aiSetup(); $('#lib-look').onclick = libLook; $('#lib-voice').onclick = libVoice; $('#b-listen').onclick = narToggle
 $('#b-lib').onclick = run(library); $('#b-mark').onclick = () => toggleMark(); $('#b-toc').onclick = toggleToc
-for (const p of ['search', 'names', 'notes', 'ai', 'look']) $('#b-' + p).onclick = () => openPanel(p)
-$('#b-look').after(h('button', { id: 'b-export', className: 'quiet', title: 'Save a new EPUB with every edit, translation and word fix', onclick: exportBook }, 'Export'))
+for (const p of ['search', 'names', 'notes', 'art', 'ai', 'look']) $('#b-' + p).onclick = () => openPanel(p)
+$('#b-look').after(h('button', { id: 'b-export', className: 'quiet', title: 'Save a new EPUB with every edit, translation, word fix and picture', onclick: exportBook }, 'Export'))
 function toggleOrig () { orig = !orig; $('#b-orig').setAttribute('aria-pressed', orig); reload() }
 $('#b-orig').onclick = toggleOrig
 $('#prev').onclick = () => load(ch - 1); $('#next').onclick = () => load(ch + 1)
@@ -626,7 +627,7 @@ document.addEventListener('keydown', e => {
   if (e.target.matches('input,textarea,select')) { if (e.key === 'Escape') e.target.blur(); return }
   if (e.altKey || e.metaKey || (e.target.matches('button') && (e.key === ' ' || e.key === 'Enter'))) return
   if (e.repeat && (paged() ? view.scrollLeft + view.clientWidth >= view.scrollWidth - 4 || view.scrollLeft < 4 : view.scrollTop + view.clientHeight >= view.scrollHeight - 4 || view.scrollTop < 4) && Date.now() - loadedAt < 700) { e.preventDefault(); return }
-  const f = { ArrowRight: () => turn(1), ArrowLeft: () => turn(-1), PageDown: () => turn(1), PageUp: () => turn(-1), ' ': () => turn(e.shiftKey ? -1 : 1), Home: goTop, End: goEnd, ArrowDown: () => paged() ? turn(1) : (view.scrollTop += 60), ArrowUp: () => paged() ? turn(-1) : (view.scrollTop -= 60), Escape: () => panel ? openPanel(panel) : !$('#toc').hidden ? toggleToc() : run(library)(), c: toggleToc, o: toggleOrig, n: () => openPanel('names'), l: narToggle, m: () => openPanel('notes'), b: toggleMark, a: () => openPanel('ai') }[e.key.length === 1 ? e.key.toLowerCase() : e.key]
+  const f = { ArrowRight: () => turn(1), ArrowLeft: () => turn(-1), PageDown: () => turn(1), PageUp: () => turn(-1), ' ': () => turn(e.shiftKey ? -1 : 1), Home: goTop, End: goEnd, ArrowDown: () => paged() ? turn(1) : (view.scrollTop += 60), ArrowUp: () => paged() ? turn(-1) : (view.scrollTop -= 60), Escape: () => panel ? openPanel(panel) : !$('#toc').hidden ? toggleToc() : run(library)(), c: toggleToc, o: toggleOrig, n: () => openPanel('names'), l: narToggle, m: () => openPanel('notes'), b: toggleMark, a: () => openPanel('ai'), i: () => openPanel('art') }[e.key.length === 1 ? e.key.toLowerCase() : e.key]
   if (f) { e.preventDefault(); f() }
 })
 addEventListener('beforeunload', () => { if (pend) navigator.sendBeacon('/api/progress', JSON.stringify(pend)) })
@@ -640,5 +641,5 @@ run(async () => {
   if (start) await openPath(start)
   if (!book) await library()
   if ((await api('folder')).lost && !book) await folderBox()
-  poll()
+  poll(); artPoll()
 })()
