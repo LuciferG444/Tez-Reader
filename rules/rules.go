@@ -20,6 +20,12 @@ type Rule struct {
 	Case    bool   `json:"case"`
 	Off     bool   `json:"off"`
 	Updated int64  `json:"updated"`
+
+	// Cut removes Find instead of replacing it; see cut.
+	Cut  bool     `json:"cut,omitempty"`
+	Line bool     `json:"line,omitempty"` // the whole paragraph it stands in
+	Near bool     `json:"near,omitempty"` // small differences count as the same
+	Keep []string `json:"keep,omitempty"` // paragraphs the reader wants to keep
 }
 
 type compiled struct {
@@ -35,6 +41,7 @@ type Matcher struct {
 	by       map[rune][]*compiled
 	rules    []Rule
 	unstable map[string]bool
+	cuts     []*cut
 }
 
 type Match struct {
@@ -73,6 +80,12 @@ func New(list []Rule) *Matcher {
 	m := &Matcher{by: map[rune][]*compiled{}, unstable: map[string]bool{}}
 	for i := range list {
 		r := list[i]
+		if r.Cut {
+			if c := newCut(&r); c != nil && !r.Off {
+				m.rules, m.cuts = append(m.rules, r), append(m.cuts, c)
+			}
+			continue
+		}
 		f := normalize(r.Find)
 		if r.Off || len(f) == 0 {
 			continue
@@ -97,7 +110,7 @@ func New(list []Rule) *Matcher {
 		})
 	}
 	for i := range m.rules {
-		for _, h := range m.find([]rune(m.rules[i].Replace)) {
+		for _, h := range m.words([]rune(m.rules[i].Replace), nil) {
 			m.unstable[m.rules[i].ID] = true
 			m.unstable[h.id] = true
 		}
@@ -105,7 +118,7 @@ func New(list []Rule) *Matcher {
 	return m
 }
 
-func (m *Matcher) Empty() bool { return m == nil || len(m.by) == 0 }
+func (m *Matcher) Empty() bool { return m == nil || len(m.by)+len(m.cuts) == 0 }
 
 // Since returns the matcher for text that already had rules applied at time t.
 // Rules that would undo or chain with another rule are left out if they are
@@ -198,9 +211,21 @@ type hit struct {
 	id string
 }
 
-func (m *Matcher) find(t []rune) []hit {
+func (m *Matcher) find(t []rune) []hit { return m.words(t, m.cutSpans(t)) }
+
+func (m *Matcher) words(t []rune, cuts []span) []hit {
 	var out []hit
-	for i := 0; i < len(t); {
+	for i := 0; i < len(t) || len(cuts) > 0; {
+		if len(cuts) > 0 && i >= cuts[0].a {
+			c := cuts[0]
+			cuts = cuts[1:]
+			for len(out) > 0 && out[len(out)-1].End > c.a { // a word fix that ran into it
+				out = out[:len(out)-1]
+			}
+			out = append(out, hit{Match{c.a, c.b, nil}, c.id})
+			i = c.b
+			continue
+		}
 		adv := 1
 		for _, c := range m.by[fold(t[i])] {
 			if end := c.at(t, i); end > i {

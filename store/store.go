@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -258,6 +259,9 @@ func (s *Store) PutEdits(id string, ch int, set map[int]epub.Edit) error {
 		next[k] = v
 	}
 	for k, v := range set {
+		if o, ok := old[k]; ok {
+			v.Tr = v.Tr || Translated(o)
+		}
 		next[k] = v
 	}
 	if err := Save(s.editPath(id, ch), next); err != nil {
@@ -365,12 +369,18 @@ func (s *Store) PutRule(book string, r rules.Rule) error {
 	if r.Global {
 		home = ""
 	}
-	if fresh && !r.Off {
+	if r.Cut {
+		if rules.New([]rules.Rule{{Find: r.Find, Cut: true}}).Empty() {
+			return errors.New("that is too short to remove safely")
+		}
+		r.Replace = ""
+	}
+	if fresh && !r.Off && !r.Cut {
 		m := rules.New([]rules.Rule{r})
 		chain := func(list []rules.Rule) (kept, changed []rules.Rule) {
 			for _, o := range list {
 				// The same search text again replaces the older rule.
-				if strings.EqualFold(strings.TrimSpace(o.Find), strings.TrimSpace(r.Find)) && o.Case == r.Case && o.Global == r.Global {
+				if !o.Cut && strings.EqualFold(strings.TrimSpace(o.Find), strings.TrimSpace(r.Find)) && o.Case == r.Case && o.Global == r.Global {
 					continue
 				}
 				if t, n := m.Apply(o.Replace); n > 0 && !o.Off {
@@ -409,7 +419,11 @@ func (s *Store) PutRule(book string, r rules.Rule) error {
 		}
 		return s.setRules("", append(all, r))
 	}
-	return s.setRules(home, append(append([]rules.Rule{}, s.loadRules(home)...), r))
+	list := slices.Clone(s.loadRules(home))
+	if r.Cut && fresh {
+		list = slices.DeleteFunc(list, func(o rules.Rule) bool { return o.Cut && rules.Bare(o.Find) == rules.Bare(r.Find) })
+	}
+	return s.setRules(home, append(list, r))
 }
 
 func (s *Store) dropRule(book, id string) error {

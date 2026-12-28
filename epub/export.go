@@ -71,7 +71,9 @@ func dedupe(in []html.Attribute) []html.Attribute {
 
 // Export writes a new EPUB with all edits, translations and word rules applied.
 // Files that did not change are copied byte for byte.
-func (b *Book) Export(dst string, edits func(ch int) map[int]Edit, m *rules.Matcher, title func(string, int) string, lang string, pics []Pic) (err error) {
+func (b *Book) Export(dst string, edits func(ch int) map[int]Edit, m *rules.Matcher, title func(string, int) string, lang string, pics []Pic, o *Outline) (err error) {
+	toc := o != nil && len(o.TOC) > 0
+	addNav, addNCX := false, false
 	inCh := map[int][]Pic{}
 	for _, p := range pics {
 		inCh[p.Ch] = append(inCh[p.Ch], p)
@@ -107,7 +109,7 @@ func (b *Book) Export(dst string, edits func(ch int) map[int]Edit, m *rules.Matc
 			if isCh {
 				ed = edits(ch)
 			}
-			if len(ed) == 0 && len(inCh[ch]) == 0 && m.Empty() && name != b.NavPath && !b.loose {
+			if len(ed) == 0 && len(inCh[ch]) == 0 && m.Empty() && name != b.NavPath && !b.loose && !o.starts(ch) {
 				break
 			}
 			raw, e := ReadEntry(z)
@@ -120,13 +122,23 @@ func (b *Book) Export(dst string, edits func(ch int) map[int]Edit, m *rules.Matc
 			}
 			if name == b.NavPath {
 				if nav := findNav(doc); nav != nil {
-					b.exportNav(nav, title)
+					if toc {
+						if err = b.replaceNav(nav, o); err != nil {
+							return err
+						}
+					} else {
+						b.exportNav(nav, title)
+					}
 				}
 			}
 			if isCh {
 				bl := Blocks(doc)
-				Overlay(bl, ed, m)
+				gone := Overlay(bl, ed, m)
 				b.placePics(bl, name, inCh[ch])
+				o.anchors(ch, bl)
+				for _, n := range gone {
+					cutOut(n)
+				}
 			}
 			if data, err = xhtml(doc); err != nil {
 				return err
@@ -136,8 +148,12 @@ func (b *Book) Export(dst string, edits func(ch int) map[int]Edit, m *rules.Matc
 			if e != nil {
 				return e
 			}
-			data = b.exportNCX(raw, title)
-		case name == b.OPF && (b.loose || lang != "" || len(pics) > 0):
+			if toc {
+				data = b.newNCX(o, name, b.Title)
+			} else {
+				data = b.exportNCX(raw, title)
+			}
+		case name == b.OPF && (b.loose || lang != "" || len(pics) > 0 || o != nil):
 			raw, e := ReadEntry(z)
 			if e != nil {
 				return e
@@ -145,13 +161,16 @@ func (b *Book) Export(dst string, edits func(ch int) map[int]Edit, m *rules.Matc
 			if data = raw; b.loose {
 				data = bytes.Replace(data, []byte(looseTitle), []byte(escape(b.Title)), 1)
 			}
-			if lang != "" || len(pics) > 0 {
+			if lang != "" || len(pics) > 0 || o != nil {
 				data = toUTF8(data)
 			}
 			if lang != "" {
 				data = opfLang.ReplaceAll(data, []byte("${1}"+escape(lang)+"${2}"))
 			}
 			data = listPics(data, pics)
+			if o != nil {
+				data, addNav, addNCX = b.refineOPF(data, o)
+			}
 		}
 		if data == nil {
 			if name != z.Name {
@@ -185,6 +204,32 @@ func (b *Book) Export(dst string, edits func(ch int) map[int]Edit, m *rules.Matc
 			return err
 		}
 	}
+	extra := func(name string, data []byte) error {
+		w, err := zw.CreateHeader(&zip.FileHeader{Name: b.beside(name), Method: zip.Deflate})
+		if err == nil {
+			_, err = w.Write(data)
+		}
+		return err
+	}
+	if addNav {
+		if err = extra(navName, b.newNav(o, b.beside(navName))); err != nil {
+			return err
+		}
+	}
+	if addNCX {
+		if err = extra(ncxName, b.newNCX(o, b.beside(ncxName), b.Title)); err != nil {
+			return err
+		}
+	}
+	if o != nil && o.Cover != "" {
+		data, e := os.ReadFile(o.Cover)
+		if e != nil {
+			return e
+		}
+		if err = extra(coverName, data); err != nil {
+			return err
+		}
+	}
 	if err = zw.Close(); err != nil {
 		return err
 	}
@@ -192,6 +237,20 @@ func (b *Book) Export(dst string, edits func(ch int) map[int]Edit, m *rules.Matc
 		return err
 	}
 	return os.Rename(tmp.Name(), dst)
+}
+
+// cutOut takes an emptied paragraph out of the page, unless a link points at it
+// or the page needs it to stay valid.
+func cutOut(n *html.Node) {
+	id := false
+	Walk(n, func(x *html.Node) bool { id = id || Attr(x, "id") != ""; return !id })
+	switch n.Data {
+	case "li", "td", "th", "dt", "dd", "body", "caption", "figcaption":
+		return
+	}
+	if !id && n.Parent != nil {
+		n.Parent.RemoveChild(n)
+	}
 }
 
 var opfLang = regexp.MustCompile(`(<dc:language[^>]*>)[^<]*(</dc:language>)`)

@@ -17,6 +17,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -62,6 +63,7 @@ type Server struct {
 	dir    string // settings and voices
 	lost   string // a library folder that was not found at the start
 	copies sync.WaitGroup
+	covers sync.Map // book IDs whose cover is being made, with a channel that closes
 
 	ui   fs.FS
 	mux  *http.ServeMux
@@ -172,6 +174,7 @@ func (s *Server) keep(b *epub.Book) {
 			delete(s.text, id)
 		}
 	}
+	b.Refine(s.St.Refined(b.ID))
 	s.open[b.ID] = b
 }
 
@@ -208,13 +211,19 @@ func (s *Server) openPath(p string) (any, error) {
 }
 
 func (s *Server) opened(b *epub.Book) (any, error) {
-	e, err := s.St.Touch(b, b.Cover != "")
+	e, err := s.St.Touch(b, b.Cover != "" || b.Own.Cover)
 	if err != nil {
 		return nil, err
 	}
 	cover := filepath.Join(s.St.BookDir(b.ID), "cover.jpg")
-	if _, err := os.Stat(cover); err != nil && b.Cover != "" {
-		go makeCover(b, cover)
+	if _, err := os.Stat(cover); err != nil && b.Cover != "" && !b.Own.Cover {
+		done := make(chan struct{})
+		if _, busy := s.covers.LoadOrStore(b.ID, done); !busy {
+			go func() {
+				defer func() { s.covers.Delete(b.ID); close(done) }()
+				makeCover(b, cover)
+			}()
+		}
 	}
 	s.copies.Go(func() { _ = s.St.Keep(b) }) // tried again next time if it fails
 	// Translated headings need the chapters themselves; the window asks for
@@ -224,7 +233,11 @@ func (s *Server) opened(b *epub.Book) (any, error) {
 	for i := range toc {
 		toc[i].Title, _ = m.Apply(toc[i].Title)
 	}
-	return map[string]any{"book": e, "toc": toc, "edited": s.St.Edited(b.ID), "marks": s.St.Marks(b.ID), "scan": b.Scan, "fixes": len(s.St.Rules(b.ID))}, nil
+	sum := b.About
+	if b.Own.About == nil {
+		sum, _ = m.Apply(sum)
+	}
+	return map[string]any{"summary": sum, "ownSummary": b.Own.About != nil, "noToc": b.NoTOC && len(b.Own.TOC) == 0, "book": e, "toc": toc, "raw": b.TOC, "edited": s.St.Edited(b.ID), "marks": s.St.Marks(b.ID), "scan": b.Scan, "fixes": len(s.St.Rules(b.ID))}, nil
 }
 
 func makeCover(b *epub.Book, dst string) {
@@ -253,21 +266,48 @@ func makeCover(b *epub.Book, dst string) {
 // title gives the current name of a chapter: its translated heading when the
 // chapter was translated, with word rules applied.
 func (s *Server) titler(b *epub.Book) func(string, int) string {
+	f := s.tocTitler(b)
+	return func(t string, ch int) string { return f(epub.TOC{Title: t, Ch: ch}) }
+}
+
+func (s *Server) tocTitler(b *epub.Book) func(epub.TOC) string {
 	m := rules.New(s.St.Rules(b.ID))
 	edited := map[int]bool{}
 	for _, c := range s.St.Edited(b.ID) {
 		edited[c] = true
 	}
 	orig := map[int][]string{}
-	return func(t string, ch int) string {
+	return func(e epub.TOC) string {
+		t, ch := e.Title, e.Ch
 		if edited[ch] {
 			ed := s.St.Edits(b.ID, ch)
 			if _, ok := orig[ch]; !ok {
 				orig[ch], _ = b.Paragraphs(ch)
 			}
+			line := func(i int) (was, now string) {
+				if i >= len(orig[ch]) {
+					return
+				}
+				was = epub.Squash(epub.Plain(orig[ch][i]))
+				if now = was; ed[i].Text != "" {
+					now, _ = m.Since(ed[i].At).Apply(epub.Squash(epub.Plain(ed[i].Text)))
+				}
+				return
+			}
+			// A title made of a number and the name on a line below it.
+			if a, x := line(e.Block); a != "" {
+				for k := 1; k < 3; k++ {
+					if b, y := line(e.Block + k); b != "" && t == epub.JoinTitle(a, b) {
+						return epub.JoinTitle(x, y)
+					}
+				}
+			}
 			for i, p := range orig[ch] {
-				if i > 5 {
+				if i > e.Block+5 {
 					break
+				}
+				if i < e.Block {
+					continue
 				}
 				if e, ok := ed[i]; ok && strings.EqualFold(epub.Squash(epub.Plain(p)), t) {
 					out, _ := m.Since(e.At).Apply(epub.Squash(epub.Plain(e.Text)))
@@ -281,10 +321,10 @@ func (s *Server) titler(b *epub.Book) func(string, int) string {
 }
 
 func (s *Server) toc(b *epub.Book) []epub.TOC {
-	f := s.titler(b)
+	f := s.tocTitler(b)
 	out := append([]epub.TOC{}, b.TOC...)
 	for i := range out {
-		out[i].Title = f(out[i].Title, out[i].Ch)
+		out[i].Title = f(out[i])
 	}
 	return out
 }
@@ -327,9 +367,12 @@ func each(n int, f func(int)) {
 }
 
 // visible returns every paragraph as the reader sees it now.
-func (s *Server) visible(b *epub.Book) [][]string {
+func (s *Server) visible(b *epub.Book) [][]string { return s.visibleBut(b, "") }
+
+// visibleBut leaves out one rule, to show what that rule does.
+func (s *Server) visibleBut(b *epub.Book, rule string) [][]string {
 	src := s.texts(b)
-	m := rules.New(s.St.Rules(b.ID))
+	m := rules.New(slices.DeleteFunc(s.St.Rules(b.ID), func(r rules.Rule) bool { return r.ID == rule && rule != "" }))
 	edited := map[int]bool{}
 	for _, c := range s.St.Edited(b.ID) {
 		edited[c] = true
@@ -343,7 +386,7 @@ func (s *Server) visible(b *epub.Book) [][]string {
 		ps := make([]string, len(src[ch]))
 		for i, t := range src[ch] {
 			mm := m
-			if e, ok := ed[i]; ok {
+			if e, ok := ed[i]; ok && !m.Wipes(t) {
 				t, mm = e.Text, m.Since(e.At)
 			}
 			ps[i], _ = mm.Apply(epub.Plain(t))
@@ -458,7 +501,7 @@ func (s *Server) routes() {
 		if err != nil {
 			return nil, err
 		}
-		return map[string]any{"toc": s.toc(b), "edited": s.St.Edited(b.ID), "fixes": len(s.St.Rules(b.ID))}, nil
+		return map[string]any{"toc": s.toc(b), "raw": b.TOC, "edited": s.St.Edited(b.ID), "fixes": len(s.St.Rules(b.ID))}, nil
 	})
 	s.get("/api/chapter", func(r *http.Request) (any, error) {
 		b, err := s.bookOf(r)
@@ -545,6 +588,7 @@ func (s *Server) routes() {
 	})
 
 	s.libraryRoutes()
+	s.refineRoutes()
 	s.get("/api/opening", func(*http.Request) (any, error) {
 		return map[string]int64{"done": pdf.Done.Load(), "total": pdf.Total.Load()}, nil
 	})
@@ -593,6 +637,13 @@ func (s *Server) routes() {
 		if !store.ValidID(id) {
 			http.NotFound(w, r)
 			return
+		}
+		if c, busy := s.covers.Load(id); busy {
+			select {
+			case <-c.(chan struct{}):
+			case <-r.Context().Done():
+				return
+			}
 		}
 		d, err := os.ReadFile(filepath.Join(s.St.BookDir(id), "cover.jpg"))
 		if err != nil {
@@ -702,8 +753,23 @@ func (s *Server) export(id string) (any, error) {
 		}
 	}
 	m := rules.New(s.St.Rules(id))
-	err = b.Export(dst, func(ch int) map[int]epub.Edit { return s.St.Edits(id, ch) }, m, s.titler(b), "", s.placedPics(b))
+	err = b.Export(dst, func(ch int) map[int]epub.Edit { return s.St.Edits(id, ch) }, m, s.titler(b), "", s.placedPics(b), s.outline(b))
 	return map[string]string{"path": dst}, err
+}
+
+// outline is what the reader changed about the book, or nil.
+func (s *Server) outline(b *epub.Book) *epub.Outline {
+	if b.Own.Empty() {
+		return nil
+	}
+	o := &epub.Outline{Refined: b.Own}
+	if len(o.TOC) > 0 {
+		o.TOC = s.toc(b)
+	}
+	if o.Refined.Cover {
+		o.Cover = filepath.Join(s.St.BookDir(b.ID), ownCover)
+	}
+	return o
 }
 
 type hitOut struct {

@@ -40,15 +40,21 @@ type TOC struct {
 	Ch    int    `json:"ch"`
 	Frag  string `json:"frag,omitempty"`
 	Level int    `json:"level"`
+	Block int    `json:"block,omitempty"` // the paragraph it starts at, if not the first
 }
 
 type Book struct {
 	ID, Path              string
 	Title, Author, Lang   string
+	About                 string // plain text, one paragraph a line
 	OPF, NavPath, NCXPath string
 	Cover                 string
 	Spine                 []Item
 	TOC                   []TOC
+	NoTOC                 bool // the file has no table of contents
+	File                  Meta // before Refine
+	Own                   Refined
+	uid                   string
 
 	// Original is the PDF this book was made from, until the library has a copy.
 	Original []byte
@@ -81,6 +87,7 @@ type opf struct {
 	Title   []string `xml:"metadata>title"`
 	Creator []string `xml:"metadata>creator"`
 	Lang    []string `xml:"metadata>language"`
+	About   []string `xml:"metadata>description"`
 	Meta    []struct {
 		Name    string `xml:"name,attr"`
 		Content string `xml:"content,attr"`
@@ -195,6 +202,7 @@ func read(r io.ReaderAt, size int64, f io.Closer) (*Book, error) {
 		return nil, fmt.Errorf("the EPUB package file is damaged: %w", err)
 	}
 	b.Title, b.Author, b.Lang = first(o.Title), strings.Join(trimAll(o.Creator), ", "), first(o.Lang)
+	b.About, b.uid = PlainText(first(o.About)), first(o.IDs)
 	for _, x := range o.IDs {
 		if id, ok := strings.CutPrefix(strings.TrimSpace(x), pdf.IDPrefix); ok && hexID.MatchString(id) {
 			b.ID = id
@@ -279,7 +287,7 @@ func (b *Book) readTOC() {
 			b.walkNCX(n.Points, 0)
 		}
 	}
-	if len(b.TOC) == 0 {
+	if b.NoTOC = len(b.TOC) == 0; b.NoTOC {
 		for i := range b.Spine {
 			b.TOC = append(b.TOC, TOC{Title: fmt.Sprintf("Section %d", i+1), Ch: i})
 		}
@@ -293,7 +301,7 @@ func (b *Book) add(title, base, href string, level int) {
 		p, frag = href[:i], href[i+1:]
 	}
 	if ch, ok := b.Chapter(b.Resolve(base, p)); ok && title != "" {
-		b.TOC = append(b.TOC, TOC{title, ch, frag, level})
+		b.TOC = append(b.TOC, TOC{Title: title, Ch: ch, Frag: frag, Level: level})
 	}
 }
 

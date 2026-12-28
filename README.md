@@ -11,6 +11,7 @@ A fast novel reader for Windows. It opens EPUB and PDF books, fixes wrong names 
 ### Reading
 - Opens **EPUB** and **PDF** files, and **ZIP** files that hold books. You can also drop a file on the window.
 - PDF novels are turned into normal flowing text with chapters, so fonts, themes and all the tools below work on them.
+- Each novel has its own page with the cover, a summary and its chapters. **Continue reading** goes to where you stopped.
 - Scroll, or turn pages with one or two pages side by side.
 - Five themes (Light, Sepia, Gray, Dark, Black), any background and text color, six fonts, and your own text size, line spacing and width.
 - Search inside a novel, bookmarks, notes on selected words and notes for a whole chapter.
@@ -21,12 +22,18 @@ A fast novel reader for Windows. It opens EPUB and PDF books, fixes wrong names 
 - Replace a wrong name or word everywhere in one novel, or in all novels, and see the changes before you save.
 - The app lists the names it finds in a novel and points out similar spellings that may be the same person.
 - Edit any paragraph by hand.
-- A switch at the top goes between **Original** and your **Translated** or **Edited** text.
+- A switch at the top goes between **Original** and your **Translated** or **Edited** text. The chapter names and the narrator follow it.
 
 ![Previewing a name change across a whole novel](docs/fix-name.png)
 
+### Tidying up a novel
+- **Refine** finds the chapters of a book that has no table of contents. You check the list, correct it and save.
+- Change the title, author, cover and summary. AI can write the summary from the opening chapters.
+- **Remove watermarks** takes out lines such as "read it on ..." from one novel or all novels, also when they vary a little. The app suggests lines that look like watermarks, and shows every place before anything goes.
+
 ### Translating and editing with AI
 - Translate, smooth out a rough machine translation, or give your own instruction, for selected paragraphs, a chapter, a range of chapters or the whole novel.
+- Remove a translation from a chapter, a range or the whole novel. Your own edits stay, and the last one you removed can be put back.
 - Character names are remembered, to keep them the same from chapter to chapter.
 - You choose the tool:
 
@@ -49,9 +56,9 @@ A fast novel reader for Windows. It opens EPUB and PDF books, fixes wrong names 
 - The app guesses who is speaking, so it is sometimes wrong. You can correct any line.
 
 ### Library
-- Reading status, star ratings, collections and notes for each novel.
+- Reading status, star ratings, collections and notes for each novel. The three dots on a cover hold everything you can do with it.
 - Every novel has its own folder in `Tez Reader Library` in your home folder, with a copy of the book and your edits, notes, bookmarks and pictures. You can move the library anywhere.
-- **Export** saves a new EPUB with your edits, translations, word fixes and pictures in it.
+- **Export** saves a new EPUB with your edits, translations, word fixes, pictures, chapter list and summary in it.
 
 ### Be a Writer
 - Your own novels, in their own library, grouped as Writing, Ideas, On hold, Finished or Dropped.
@@ -67,7 +74,7 @@ A fast novel reader for Windows. It opens EPUB and PDF books, fixes wrong names 
 ## Your files and privacy
 
 - Your original book files are never changed.
-- Books, notes and settings stay on your PC. Text is sent out only when you use an online AI tool, and then only the part you chose, with the names the app has collected for that novel. If you ask AI to find how a character looks, the app picks the passages that describe them and sends those.
+- Books, notes and settings stay on your PC. Text is sent out only when you use an online AI tool, and then only the part you chose, with the names the app has collected for that novel. If you ask AI to find how a character looks, the app picks the passages that describe them and sends those. For a summary, it sends the opening chapters, about 14,000 characters.
 - In Be a Writer, the AI editor gets the paragraphs you ask about, the novel's title and your character list.
 - API keys are stored encrypted with your Windows sign-in.
 
@@ -85,6 +92,7 @@ A fast novel reader for Windows. It opens EPUB and PDF books, fixes wrong names 
 | `Ctrl` + `F` | Search |
 | `Ctrl` + `+` / `-` | Text size |
 | `C` | Chapters |
+| `H` | The novel's page |
 | `B` | Bookmark this place |
 | `M` | Bookmarks and notes |
 | `N` | Names and words |

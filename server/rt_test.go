@@ -20,7 +20,7 @@ func TestRoundTrip(t *testing.T) {
 	}
 	defer b.Close()
 	m := rules.New([]rules.Rule{{ID: "1", Find: "the", Replace: "teh", Whole: true}})
-	if err := b.Export(out, func(int) map[int]epub.Edit { return map[int]epub.Edit{1: {Text: "Edited & <b>x</b>"}} }, m, func(s string, _ int) string { return s + "!" }, "", nil); err != nil {
+	if err := b.Export(out, func(int) map[int]epub.Edit { return map[int]epub.Edit{1: {Text: "Edited & <b>x</b>"}} }, m, func(s string, _ int) string { return s + "!" }, "", nil, nil); err != nil {
 		t.Fatal(err)
 	}
 }
