@@ -18,6 +18,7 @@ function setArt (a) { art = a; const p = place().block; drawPics(); layout(); go
 
 // Pictures go after their paragraph, or after the list or table it is part of.
 function drawPics () {
+  drawOrig()
   for (const e of document.querySelectorAll('#page figure.pic')) e.remove()
   if (orig) return
   for (const p of art.pictures) { // newest first, so the oldest ends up on top

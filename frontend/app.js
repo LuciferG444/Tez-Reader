@@ -4,8 +4,8 @@ const FONTS = { Georgia: 'Georgia,"Nirmala UI",serif', 'Sitka Text': '"Sitka Tex
 const THEMES = [['light', 'Light'], ['sepia', 'Sepia'], ['gray', 'Gray'], ['dark', 'Dark'], ['black', 'Black']]
 const PAPERS = { White: '#ffffff', Cream: '#fbf5e6', Sepia: '#f0e2c4', Green: '#dcebdc', 'Light gray': '#d9dbda', Gray: '#4a4d4c', 'Dark blue': '#17202e', Black: '#000000' }
 const INKS = { Black: '#000000', 'Dark gray': '#3a3d3c', Brown: '#4b3520', 'Dark blue': '#1d3557', 'Light gray': '#c4c8c6', White: '#ffffff', Amber: '#f0c27a', 'Light green': '#a8d5a2' }
-const ui = { theme: 'light', paper: '', ink: '', size: 19, lead: 1.7, width: 42, font: 'Georgia', mode: 'scroll', cols: 2, marks: true, lang: 'English', task: 'translate', extra: '', voice: '', voiceM: '', voiceF: '', cast: true, rate: 1, asked: false, autoNext: true }
-let S = {}, book = null, toc = [], edited = new Set(), ch = 0, orig = false, cache = new Map(), panel = '', tools = null, sel = [], editing = null, token = 0, loadedAt = 0, marks = []
+const ui = { theme: 'light', paper: '', ink: '', size: 19, lead: 1.7, width: 42, font: 'Georgia', mode: 'scroll', cols: 2, marks: true, lang: 'English', task: 'translate', extra: '', voice: '', voiceM: '', voiceF: '', voiceBy: {}, cast: true, rate: 1, asked: false, autoNext: true }
+let S = {}, book = null, toc = [], edited = new Set(), ch = 0, orig = false, cache = new Map(), panel = '', tools = null, sel = [], editing = null, token = 0, loadedAt = 0, marks = [], fixes = 0, shownSrc = ''
 
 /* ---------- look ---------- */
 const saveUI = wait(run(() => api('settings', { ui })), 400)
@@ -137,14 +137,13 @@ function choose (v) {
 function show (v) {
   if (v.choose) return choose(v)
   narStop()
-  book = v.book; toc = v.toc; marks = v.marks; edited = new Set(v.edited); cache.clear(); orig = false; sel = []; artOpen()
-  $('#b-orig').setAttribute('aria-pressed', false)
+  book = v.book; toc = v.toc; marks = v.marks; edited = new Set(v.edited); cache.clear(); orig = false; sel = []; fixes = v.fixes; shownSrc = ''; voiceLang = ''; artOpen(); drawOrig()
   $('#library').hidden = true; $('#reader').hidden = false; $('#toc').hidden = true; closePanel()
   load(Math.min(book.progress.ch, book.chapters - 1), { block: book.progress.block })
   if (edited.size) refreshToc()
   if (v.scan && !book.progress.ch) toast('This PDF holds pictures of its pages, not text. You can read it, but translation, word fixes and the narrator need text.')
 }
-const refreshToc = run(async () => { const id = book.id; const v = await api('toc?b=' + id); if (book?.id !== id) return; toc = v.toc; edited = new Set(v.edited); if (!$('#toc').hidden) drawToc(); header() })
+const refreshToc = run(async () => { const id = book.id; const v = await api('toc?b=' + id); if (book?.id !== id) return; toc = v.toc; edited = new Set(v.edited); fixes = v.fixes; drawOrig(); if (!$('#toc').hidden) drawToc(); header() })
 
 /* ---------- reading ---------- */
 function fetchCh (i) {
@@ -168,6 +167,7 @@ async function load (i, to = {}) {
   const page = $('#page')
   page.classList.toggle('long', c.blocks > 400 && ui.mode === 'scroll')
   page.innerHTML = c.html
+  if (c.src) { shownSrc = c.src; drawOrig() }
   if (i < book.chapters - 1 && ui.mode === 'scroll') page.append(h('div', { className: 'endnav' }, h('button', { className: 'main', onclick: () => load(i + 1) }, 'Next chapter')))
   drawMarks(); drawPics(); layout()
   if (to.end) goEnd()
@@ -592,9 +592,19 @@ const exportBook = run(async () => { toast('Saving…'); const v = await api('ex
 $('#lib-open').onclick = pick; $('#lib-write').onclick = enterWriter; $('#lib-names').onclick = libNames; $('#lib-ai').onclick = () => aiSetup(); $('#lib-look').onclick = libLook; $('#lib-voice').onclick = libVoice; $('#b-listen').onclick = narToggle
 $('#b-lib').onclick = run(library); $('#b-mark').onclick = () => toggleMark(); $('#b-toc').onclick = toggleToc
 for (const p of ['search', 'names', 'notes', 'art', 'ai', 'look']) $('#b-' + p).onclick = () => openPanel(p)
-$('#b-look').after(h('button', { id: 'b-export', className: 'quiet', title: 'Save a new EPUB with every edit, translation, word fix and picture', onclick: exportBook }, 'Export'))
-function toggleOrig () { orig = !orig; $('#b-orig').setAttribute('aria-pressed', orig); reload() }
-$('#b-orig').onclick = toggleOrig
+/* The switch between the book as it was and the reader's version of it. It is
+   there as soon as a novel has any change, at the top and beside Play. */
+const hasChanges = () => edited.size > 0 || fixes > 0 || art.pictures.some(p => p.kept && p.placed)
+function origSwitch () {
+  if (!book || !hasChanges()) return null
+  const b = (on, text, title) => h('button', { type: 'button', 'aria-pressed': String(orig === on), title: title + ' (press O to switch)', onclick: () => orig !== on && toggleOrig() }, text)
+  return h('span', { className: 'switch', role: 'group', 'aria-label': 'Text shown and read aloud' }, b(true, 'Original', 'The book without translations, edits or word fixes'), b(false, shownSrc === 'ai' ? 'Translated' : 'Edited', 'The text with your translations, edits and word fixes'))
+}
+function drawOrig () { $('#b-orig').replaceChildren(origSwitch() || ''); if (nar.on) narBar() }
+const toggleOrig = run(async () => {
+  if (!orig && !hasChanges()) return toast('This novel has no translations or edits yet, so this is the original.')
+  orig = !orig; drawOrig(); await reload(); if (panel === 'voice') drawPanel(); narRevoice() // the narrator goes on with the same paragraph
+})
 $('#prev').onclick = () => load(ch - 1); $('#next').onclick = () => load(ch + 1)
 $('#track').onclick = e => { const r = e.currentTarget.getBoundingClientRect(); load(Math.min(book.chapters - 1, Math.floor((e.clientX - r.left) / r.width * book.chapters))) }
 view.addEventListener('wheel', () => { nar.hold = Date.now() + 8000 }, { passive: true })
@@ -616,6 +626,7 @@ const fullscreen = run(async () => { const r = window.runtime; if (!r) return; f
 
 function zoom (d) { ui.size = Math.max(13, Math.min(34, ui.size + d)); relook(); if (panel === 'look') drawPanel() }
 document.addEventListener('keydown', e => {
+  if (!e.key) return
   if (e.ctrlKey && e.key.toLowerCase() === 'o') { e.preventDefault(); pick(); return }
   if (e.key === 'F11') { e.preventDefault(); fullscreen(); return }
   if (inWriter) { wKeys(e); return }
@@ -629,7 +640,7 @@ document.addEventListener('keydown', e => {
   if (e.target.matches('input,textarea,select')) { if (e.key === 'Escape') e.target.blur(); return }
   if (e.altKey || e.metaKey || (e.target.matches('button') && (e.key === ' ' || e.key === 'Enter'))) return
   if (e.repeat && (paged() ? view.scrollLeft + view.clientWidth >= view.scrollWidth - 4 || view.scrollLeft < 4 : view.scrollTop + view.clientHeight >= view.scrollHeight - 4 || view.scrollTop < 4) && Date.now() - loadedAt < 700) { e.preventDefault(); return }
-  const f = { ArrowRight: () => turn(1), ArrowLeft: () => turn(-1), PageDown: () => turn(1), PageUp: () => turn(-1), ' ': () => turn(e.shiftKey ? -1 : 1), Home: goTop, End: goEnd, ArrowDown: () => paged() ? turn(1) : (view.scrollTop += 60), ArrowUp: () => paged() ? turn(-1) : (view.scrollTop -= 60), Escape: () => panel ? openPanel(panel) : !$('#toc').hidden ? toggleToc() : run(library)(), c: toggleToc, o: toggleOrig, n: () => openPanel('names'), l: narToggle, m: () => openPanel('notes'), b: toggleMark, a: () => openPanel('ai'), i: () => openPanel('art') }[e.key.length === 1 ? e.key.toLowerCase() : e.key]
+  const f = { ArrowRight: () => turn(1), ArrowLeft: () => turn(-1), PageDown: () => turn(1), PageUp: () => turn(-1), ' ': () => turn(e.shiftKey ? -1 : 1), Home: goTop, End: goEnd, ArrowDown: () => paged() ? turn(1) : (view.scrollTop += 60), ArrowUp: () => paged() ? turn(-1) : (view.scrollTop -= 60), Escape: () => panel ? openPanel(panel) : !$('#toc').hidden ? toggleToc() : run(library)(), c: toggleToc, o: toggleOrig, n: () => openPanel('names'), l: narToggle, s: () => narSkip(1), w: () => narSkip(-1), m: () => openPanel('notes'), b: toggleMark, a: () => openPanel('ai'), i: () => openPanel('art') }[e.key.length === 1 ? e.key.toLowerCase() : e.key]
   if (f) { e.preventDefault(); f() }
 })
 addEventListener('beforeunload', () => { if (pend) navigator.sendBeacon('/api/progress', JSON.stringify(pend)) })

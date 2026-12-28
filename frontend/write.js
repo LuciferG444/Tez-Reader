@@ -256,7 +256,7 @@ async function versions () {
 
 /* ---------- focus ---------- */
 const wIsFocus = () => $('#writer').classList.contains('focus')
-function wFocus (on) { $('#writer').classList.toggle('focus', on); $('#w-leave').hidden = !on; CSS.highlights?.delete('wcur'); if (on) { hideSel(); backToCaret(); follow() } }
+function wFocus (on) { $('#writer').classList.toggle('focus', on); $('#w-leave').hidden = !on; $('#menu').hidden = on; CSS.highlights?.delete('wcur'); if (on) { hideSel(); backToCaret(); follow() } }
 // The paragraph being written stays dark and near the middle of the screen.
 function follow () {
   const b = atCaret(); if (!b) return

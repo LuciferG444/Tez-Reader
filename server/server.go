@@ -73,7 +73,7 @@ type Server struct {
 	set   Settings
 
 	castMu sync.Mutex
-	casts  map[string]*bookCast
+	casts  map[castKey]*bookCast
 
 	Desk     *write.Desk
 	editMu   sync.Mutex
@@ -224,7 +224,7 @@ func (s *Server) opened(b *epub.Book) (any, error) {
 	for i := range toc {
 		toc[i].Title, _ = m.Apply(toc[i].Title)
 	}
-	return map[string]any{"book": e, "toc": toc, "edited": s.St.Edited(b.ID), "marks": s.St.Marks(b.ID), "scan": b.Scan}, nil
+	return map[string]any{"book": e, "toc": toc, "edited": s.St.Edited(b.ID), "marks": s.St.Marks(b.ID), "scan": b.Scan, "fixes": len(s.St.Rules(b.ID))}, nil
 }
 
 func makeCover(b *epub.Book, dst string) {
@@ -458,7 +458,7 @@ func (s *Server) routes() {
 		if err != nil {
 			return nil, err
 		}
-		return map[string]any{"toc": s.toc(b), "edited": s.St.Edited(b.ID)}, nil
+		return map[string]any{"toc": s.toc(b), "edited": s.St.Edited(b.ID), "fixes": len(s.St.Rules(b.ID))}, nil
 	})
 	s.get("/api/chapter", func(r *http.Request) (any, error) {
 		b, err := s.bookOf(r)
@@ -475,7 +475,13 @@ func (s *Server) routes() {
 			ed, m = s.St.Edits(b.ID, ch), rules.New(s.St.Rules(b.ID))
 		}
 		h, n, err := b.View(ch, ed, m)
-		return map[string]any{"html": h, "blocks": n, "edits": len(ed)}, err
+		src := "" // "ai" when a translation or another AI edit is on the page
+		for _, e := range ed {
+			if src = e.Src; src == "ai" {
+				break
+			}
+		}
+		return map[string]any{"html": h, "blocks": n, "edits": len(ed), "src": src}, err
 	})
 	post(s, "/api/edit", func(v ref) (any, error) {
 		b, err := s.book(v.Book)

@@ -19,7 +19,7 @@ A fast novel reader for Windows. It opens EPUB and PDF books, fixes wrong names 
 - Replace a wrong name or word everywhere in one novel, or in all novels, and see the changes before you save.
 - The app lists the names it finds in a novel and points out similar spellings that may be the same person.
 - Edit any paragraph by hand.
-- **Original** shows the book without any of your changes.
+- A switch at the top goes between **Original** and your **Translated** or **Edited** text.
 
 ![Previewing a name change across a whole novel](docs/fix-name.png)
 
@@ -42,6 +42,7 @@ A fast novel reader for Windows. It opens EPUB and PDF books, fixes wrong names 
 
 ### Reading aloud
 - 27 natural English voices, plus Hindi, Spanish, French, Italian and Portuguese ones, that run on your PC. They need one download of about 360 MB and then work offline. Voices built into Windows work too.
+- The narrator reads the text on the page, original or translated, and picks a voice for its language. Languages without a natural voice need a Windows voice.
 - Choose a voice for each character. Everyone else gets your default man's or woman's voice.
 - The app guesses who is speaking, so it is sometimes wrong. You can correct any line.
 
@@ -72,7 +73,7 @@ A fast novel reader for Windows. It opens EPUB and PDF books, fixes wrong names 
 
 1. Click **Open book** and choose an EPUB, PDF or ZIP file.
 2. Select any words to fix them, edit the paragraph, add a note, listen from there or use AI.
-3. Use the buttons at the top for chapters, search, names, notes, AI and appearance.
+3. Use the buttons at the top for chapters, search, names, notes, AI and appearance. **File**, **Settings** and **Help** are always in the top left corner.
 
 | Key | Action |
 | --- | --- |
@@ -88,7 +89,9 @@ A fast novel reader for Windows. It opens EPUB and PDF books, fixes wrong names 
 | `A` | AI |
 | `I` | Pictures |
 | `L` | Listen or pause |
-| `O` | Show the original text |
+| `S` / `W` | Narrator: skip or go back one paragraph |
+| `O` | Switch between the original and your version |
+| `F1` | All shortcuts |
 | `F11` | Full screen |
 | `Esc` | Close a panel, or go back to the library |
 

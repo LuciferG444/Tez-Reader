@@ -5,7 +5,7 @@
 // A voice is "pc:<number>" or "win:<name>". Empty means the app picks one.
 const nar = { on: false, paused: false, t: 0, ch: 0, idx: 0, items: [], roles: {}, aud: null, hold: 0, stale: false, round: 1 }
 const clips = new Map() // the next pieces and the last few, in memory only
-const SAMPLE = { hi: 'दरवाज़े धीरे से खुले, और शहर जागने लगा।', es: 'Las puertas se abrieron despacio y la ciudad empezó a despertar.', fr: "Les portes s'ouvrirent lentement et la ville commença à s'éveiller.", it: 'Le porte si aprirono lentamente e la città cominciò a svegliarsi.', 'pt-br': 'Os portões se abriram devagar e a cidade começou a acordar.', en: 'The gates opened slowly, and the city beyond them began to wake.' }
+const SAMPLE = { hi: 'दरवाज़े धीरे से खुले, और शहर जागने लगा।', es: 'Las puertas se abrieron despacio y la ciudad empezó a despertar.', fr: "Les portes s'ouvrirent lentement et la ville commença à s'éveiller.", it: 'Le porte si aprirono lentamente e la città cominciò a svegliarsi.', pt: 'Os portões se abriram devagar e a cidade começou a acordar.', en: 'The gates opened slowly, and the city beyond them began to wake.' }
 let voiceInfo = null
 
 const WOMEN = /female|zira|hazel|susan|heera|catherine|linda|aria|jenny|michelle|sonia|libby|neerja|swara|kalpana|natasha|clara|emma|\bava\b|\bana\b|haruka|hedda|katja|hortense|denise|helena|sabina|elvira|elsa|maria|huihui|yaoyao|xiaoxiao|heami/i
@@ -20,12 +20,36 @@ function winReady () {
   if (winVoices().length || !window.speechSynthesis) return Promise.resolve()
   return winWait = new Promise(resolve => { speechSynthesis.addEventListener('voiceschanged', resolve, { once: true }); setTimeout(resolve, 1500) })
 }
-function langOf (text) {
-  const own = /[\u0900-\u097f]/.test(text) ? 'hi' : /[\u3040-\u30ff]/.test(text) ? 'ja' : /[\uac00-\ud7af]/.test(text) ? 'ko' : /[\u4e00-\u9fff]/.test(text) ? 'zh' : /[\u0400-\u04ff]/.test(text) ? 'ru' : ''
-  if (own) return own
-  // Translated novels often still carry the language of the original.
-  const l = (book?.lang || 'en').slice(0, 2).toLowerCase(); return /^(hi|ja|ko|zh|ru|un|mu)$/.test(l) || !/^[a-z]{2}$/.test(l) ? 'en' : l
+const LANG = { en: 'English', hi: 'Hindi', es: 'Spanish', fr: 'French', it: 'Italian', pt: 'Portuguese', de: 'German', id: 'Indonesian', vi: 'Vietnamese', bn: 'Bengali', ta: 'Tamil', te: 'Telugu', gu: 'Gujarati', kn: 'Kannada', ml: 'Malayalam', pa: 'Punjabi', ur: 'Urdu', ar: 'Arabic', th: 'Thai', ru: 'Russian', ja: 'Japanese', ko: 'Korean', zh: 'Chinese' }
+const SCRIPTS = [['hi', /\p{sc=Devanagari}/gu], ['bn', /\p{sc=Bengali}/gu], ['ta', /\p{sc=Tamil}/gu], ['te', /\p{sc=Telugu}/gu], ['gu', /\p{sc=Gujarati}/gu], ['kn', /\p{sc=Kannada}/gu], ['ml', /\p{sc=Malayalam}/gu], ['pa', /\p{sc=Gurmukhi}/gu], ['ar', /\p{sc=Arabic}/gu], ['th', /\p{sc=Thai}/gu], ['ru', /\p{sc=Cyrillic}/gu], ['ko', /\p{sc=Hangul}/gu], ['zh', /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}]/gu], ['', /\p{sc=Latin}/gu]]
+// Everyday words tell languages in Latin letters apart.
+const COMMON = Object.entries({
+  en: 'the and of to was his her he she it that with you had for not is in at on they said but from',
+  es: 'el la los las de que y en un una no se por con su para como pero más había dijo él ella estaba era',
+  fr: 'le la les de des et un une que qui dans ne pas est il elle son sa pour avec mais était dit vous je sur',
+  it: 'il lo la gli le di che e un una non si per con suo sua ma era disse più come lui lei aveva della nel',
+  pt: 'o a os as de que e em um uma não se por com seu sua para mas mais era disse ele ela estava do da no na',
+  de: 'der die das und ist nicht er sie es ein eine war mit den dem zu von auf sich sein ich aber sagte',
+  id: 'yang dan di itu dengan ini dia tidak untuk dari ke pada akan ada mereka telah sudah seperti adalah',
+  vi: 'và của là không có một người đã trong được với cho này hắn nàng ta những nói đó'
+}).map(([k, v]) => [k, new Set(v.split(' '))])
+function latinLang (text) {
+  const w = text.toLowerCase().match(/\p{L}+/gu) || []
+  const l = COMMON.map(([k, s]) => [k, w.filter(x => s.has(x)).length]).sort((a, b) => b[1] - a[1])
+  return l[0][1] >= 2 && l[0][1] > l[1][1] ? l[0][0] : ''
 }
+// langOf finds the language of a text by its letters. Short lines in Latin
+// letters say too little, and count as the language found just before them.
+function langOf (text, near = 'en') {
+  const l = SCRIPTS.map(([k, re]) => [k, (text.match(re) || []).length * (k ? 3 : 1)]).sort((a, b) => b[1] - a[1])[0] // names often stay in Latin letters
+  if (!l[1] || !l[0]) return latinLang(text) || near
+  if (l[0] === 'zh') return /[\u3040-\u30ff]/.test(text) ? 'ja' : 'zh'
+  return l[0] === 'ar' && /[ٹڈڑںےہ]/.test(text) ? 'ur' : l[0]
+}
+const langName = l => LANG[l] || 'this language'
+// Voices are chosen for each language. English ones are the plain settings.
+const chosen = (k, lang) => ui.voiceBy[lang]?.[k] || ui[k]
+function chooseVoice (k, lang, v) { if (lang === 'en') ui[k] = v; else (ui.voiceBy[lang] ||= {})[k] = v; saveUI() }
 const pcReady = () => !!voiceInfo?.status.ready
 const pcVoice = v => voiceInfo?.voices.find(x => 'pc:' + x.id === v)
 function pcPick (role, lang) {
@@ -34,30 +58,33 @@ function pcPick (role, lang) {
   return role === 'n' ? l[0] : role === 'm' ? l.find(v => v.gender === 'm') || l[0] : f[1] || f[0] || l[0]
 }
 function winPick (role, lang) {
-  const all = winVoices(); const l = all.filter(v => v.lang.toLowerCase().startsWith(lang)); const from = l.length ? l : all
-  const best = [...from].sort((a, b) => /natural/i.test(b.name) - /natural/i.test(a.name))
+  const l = winVoices().filter(v => v.lang.toLowerCase().startsWith(lang)) // never one that can't read it
+  const best = [...l].sort((a, b) => /natural/i.test(b.name) - /natural/i.test(a.name))
   return (role === 'n' ? best[0] : best.find(v => winSex(v) === role) || best[0])
 }
-function resolve (v, role, text) {
-  const lang = langOf(text)
-  if (v.startsWith('win:')) return v
-  const p = pcReady() && pcVoice(v)
-  if (p && (p.lang === 'hi') === (lang === 'hi') && !/^(ja|ko|zh|ru)$/.test(lang)) return v
-  const a = pcPick(role, lang); return a ? 'pc:' + a.id : 'win?' + role
+// resolve turns a choice into a voice that can read the language: the chosen
+// one, or the best other one. "none:" means that this PC has no such voice.
+function resolve (v, role, lang) {
+  const p = pcReady() && pcVoice(v); const w = v.startsWith('win:') && winVoices().find(x => x.name === v.slice(4))
+  if (p && p.lang.slice(0, 2) === lang || w && w.lang.toLowerCase().startsWith(lang)) return v
+  if (role === 'n') role = (p ? p.gender : w ? winSex(w) : '') === 'm' ? 'm' : 'n'
+  const a = pcPick(role, lang); if (a) return 'pc:' + a.id
+  const b = winPick(role, lang); return b ? 'win:' + b.name : 'none:' + lang
 }
-function voiceFor (seg) {
+function voiceFor (seg, lang) {
   if (ui.cast && seg.s) {
     const own = nar.roles[seg.w]?.voice; const g = seg.g === 'm' || seg.g === 'f' ? seg.g : ''
-    if (own) return resolve(own, g || 'n', seg.t)
-    if (g) return resolve(g === 'm' ? ui.voiceM : ui.voiceF, g, seg.t)
+    if (own) return resolve(own, g || 'n', lang)
+    if (g) return resolve(chosen(g === 'm' ? 'voiceM' : 'voiceF', lang), g, lang)
   }
-  return resolve(ui.voice, 'n', seg.t)
+  return resolve(chosen('voice', lang), 'n', lang)
 }
 function voiceName (v) {
+  if (v.startsWith('none:')) return 'no voice for ' + langName(v.slice(5))
   if (v.startsWith('pc:')) return pcVoice(v)?.name || 'Offline voice'
-  if (v.startsWith('win?')) { const x = winPick(v[4], langOf('a')); return x ? winShort(x) : 'Windows voice' }
   const x = winVoices().find(w => w.name === v.slice(4)); return x ? winShort(x) : 'Windows voice'
 }
+const noVoice = lang => (lang === 'en' ? 'No voices were found on this PC. ' : `This PC has no voice that can read ${langName(lang)}. `) + (voiceInfo?.voices.some(v => v.lang.slice(0, 2) === lang) && !pcReady() ? 'The natural voices can. Download them once in Voices.' : 'You can add one in Windows Settings, under Time and language, then Speech. After that, start Tez Reader again.')
 
 /* Long text is cut at sentence ends: Windows voices can stop partway through a
    long paragraph, and pausing goes back to the start of a piece. */
@@ -73,31 +100,31 @@ function pieces (text, max) {
   return out
 }
 async function narBuild (c) {
-  const id = book.id
-  const [sp, people] = await Promise.all([api(`speech?b=${id}&ch=${c}`), api('cast?b=' + id), loadVoices()])
+  const id = book.id; const raw = orig
+  const [sp, people] = await Promise.all([api(`speech?b=${id}&ch=${c}${raw ? '&orig=1' : ''}`), api('cast?b=' + id), loadVoices()])
   if (book?.id !== id) return null
   nar.roles = Object.fromEntries(people.map(p => [p.name, p]))
-  const items = []
+  const items = []; let near = 'en'
   sp.forEach((segs, b) => {
-    let last = null
+    let last = null; const lang = langOf((segs || []).map(s => s.t).join(' '), near); if (COMMON.some(([k]) => k === lang)) near = lang
     for (const s of segs || []) {
       if (!/[\p{L}\p{N}]/u.test(s.t)) continue
-      const v = voiceFor(s); const who = ui.cast && s.s ? s.w || '' : ''
+      const v = voiceFor(s, lang); const who = ui.cast && s.s ? s.w || '' : ''
       if (last && last.v === v && last.who === who) last.text += ' ' + s.t
-      else { last = { b, v, who, text: s.t }; items.push(last) }
+      else { last = { b, v, who, lang, text: s.t }; items.push(last) }
     }
   })
   return items.flatMap(x => pieces(x.text, x.v.startsWith('pc:') ? 160 : 220).map(text => ({ ...x, text })))
 }
 const narAt = b => { const i = nar.items.findIndex(x => x.b >= b); return i < 0 ? nar.items.length : i }
 
-const narStart = run(async (c, block) => {
+const narStart = run(async (c, block, last) => {
   narHush(); const t = ++nar.t
   nar.on = true; nar.paused = false; nar.stale = false; nar.ch = c; nar.items = []; nar.hold = 0; narBar('Getting ready…')
   try {
     const items = await narBuild(c)
     if (t !== nar.t || !items) return
-    nar.items = items; nar.idx = narAt(block); narPlay()
+    nar.items = items; nar.idx = last && items.length ? narAt(items[items.length - 1].b) : narAt(block); narPlay()
   } catch (e) { if (t === nar.t) { narStop(); throw e } }
 })
 // narHush silences the current piece without forgetting the place.
@@ -127,11 +154,10 @@ async function narPlay () {
   const x = nar.items[nar.idx]; const t = ++nar.t
   if (!x) return narChapterEnd()
   narMark(); narFollow(); narBar()
+  if (x.v.startsWith('none:')) return narFail(new Error(noVoice(x.lang)))
   if (!x.v.startsWith('pc:')) {
-    if (!winVoices().length) return narFail(new Error('No Windows voices were found on this PC. Add one in Windows Settings, under Time and language, then Speech.'))
     const u = nar.u = new SpeechSynthesisUtterance(x.text) // kept, or it can be dropped before it ends
-    const lang = langOf(x.text)
-    const v = x.v.startsWith('win?') ? winPick(x.v[4], lang) : winVoices().find(w => w.name === x.v.slice(4)) || winPick('n', lang)
+    const v = winVoices().find(w => w.name === x.v.slice(4)); if (!v) return narFail(new Error(noVoice(x.lang)))
     u.voice = v; u.lang = v.lang; u.rate = ui.rate
     u.onend = () => { if (t === nar.t) narNext() }
     u.onerror = e => { if (t === nar.t && e.error !== 'canceled' && e.error !== 'interrupted') narFail(new Error('This Windows voice could not read the text. Try another voice.')) }
@@ -187,13 +213,19 @@ function narToggle () {
   if (nar.aud) nar.aud.pause(); else narHush()
   narBar()
 }
-function narSkip (d) {
+const narSkip = run(async d => {
+  if (!nar.on) return toast('Press L or Listen to start the narrator. Then S skips a paragraph and W goes back.')
   if (!nar.items.length) return
   const b = nar.items[nar.idx]?.b ?? 0
   let i = nar.idx
   if (d > 0) { while (i < nar.items.length && nar.items[i].b === b) i++ } else { i = narAt(b); if (i === nar.idx && i > 0) i = narAt(nar.items[i - 1].b) }
+  if (d < 0 && nar.idx === 0 && nar.ch > 0) { // back into the chapter before
+    const c = nar.ch - 1; narHush(); const t = nar.t
+    await load(c, { nar: true, end: true }); if (t === nar.t && nar.on) narStart(c, 0, true)
+    return
+  }
   narHush(); nar.idx = i; nar.paused = false; nar.hold = 0; narPlay()
-}
+})
 // Called after a chapter is shown. Moving to another chapter takes the narrator along.
 function narLoaded (i, to) {
   if (!nar.on || to.nar) return
@@ -224,9 +256,10 @@ function narBar (note) {
   const p = $('#player'); p.hidden = false; $('#b-listen').setAttribute('aria-pressed', true)
   const x = nar.items[nar.idx]
   p.replaceChildren(
-    h('button', { className: 'quiet', title: 'Previous paragraph', onclick: () => narSkip(-1) }, 'Back'),
-    h('button', { className: 'main', title: 'Play or pause (L)', onclick: narToggle }, nar.paused ? 'Play' : 'Pause'),
-    h('button', { className: 'quiet', title: 'Next paragraph', onclick: () => narSkip(1) }, 'Skip'),
+    h('button', { className: 'quiet', title: 'Back one paragraph (W)', onclick: () => narSkip(-1) }, 'Back', h('kbd', {}, 'W')),
+    h('button', { className: 'main', title: 'Play or pause (L)', onclick: narToggle }, nar.paused ? 'Play' : 'Pause', h('kbd', {}, 'L')),
+    h('button', { className: 'quiet', title: 'Skip one paragraph (S)', onclick: () => narSkip(1) }, 'Skip', h('kbd', {}, 'S')),
+    origSwitch(),
     h('span', { className: 'now' }, note || (x ? (x.who ? x.who + ', ' : '') + 'read by ' + voiceName(x.v) : '')),
     h('select', { 'aria-label': 'Speed', onchange: e => narRate(+e.target.value) }, [0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.35, 1.5, 1.75, 2].map(r => h('option', { value: r, selected: r === ui.rate }, r + '×'))),
     h('button', { className: 'quiet', onclick: () => openPanel('voice') }, 'Voices'),
@@ -239,25 +272,26 @@ async function loadVoices (fresh) {
   if (!voiceInfo || fresh) voiceInfo = await api('voices')
   return voiceInfo
 }
-function voiceSelect (label, val, auto, on) {
-  const pc = pcReady() ? voiceInfo.voices : []
+// With a language, only voices that can read it are listed.
+function voiceSelect (label, val, auto, on, lang) {
+  const pc = (pcReady() ? voiceInfo.voices : []).filter(v => !lang || v.lang.slice(0, 2) === lang); const win = winVoices().filter(v => !lang || v.lang.toLowerCase().startsWith(lang))
   const opt = (v, t) => h('option', { value: v, selected: v === val }, t)
   const group = (name, l) => l.length > 0 && h('optgroup', { label: name }, l)
   const e = v => opt('pc:' + v.id, `${v.name}, ${v.about}` + (v.lang === 'en' ? '' : v.gender === 'f' ? ', woman' : ', man'))
-  const known = !val || pc.some(v => 'pc:' + v.id === val) || winVoices().some(v => 'win:' + v.name === val)
-  return h('select', { 'aria-label': label, onchange: x => on(x.target.value) }, opt('', auto), !known && opt(val, 'A voice that is not available now'),
-    group('Women', pc.filter(v => v.lang === 'en' && v.gender === 'f').map(e)), group('Men', pc.filter(v => v.lang === 'en' && v.gender === 'm').map(e)), group('Other languages', pc.filter(v => v.lang !== 'en').map(e)),
-    group('Windows voices', winVoices().map(v => opt('win:' + v.name, `${winShort(v)}, ${v.lang}` + ({ f: ', woman', m: ', man' }[winSex(v)] || '')))))
+  const known = !val || pc.some(v => 'pc:' + v.id === val) || win.some(v => 'win:' + v.name === val)
+  return h('select', { 'aria-label': label, onchange: x => on(x.target.value) }, opt('', auto), !known && !lang && opt(val, 'A voice that is not available now'),
+    group('Women', pc.filter(v => v.lang === 'en' && v.gender === 'f').map(e)), group('Men', pc.filter(v => v.lang === 'en' && v.gender === 'm').map(e)), group(lang ? langName(lang) : 'Other languages', pc.filter(v => v.lang !== 'en').map(e)),
+    group('Windows voices', win.map(v => opt('win:' + v.name, `${winShort(v)}, ${v.lang}` + ({ f: ', woman', m: ', man' }[winSex(v)] || '')))))
 }
-const hear = run(async (role, val) => {
-  const v = resolve(val, role, SAMPLE.en)
+const hear = run(async (role, val, lang) => {
+  const own = pcVoice(val)?.lang.slice(0, 2) || winVoices().find(x => 'win:' + x.name === val)?.lang.slice(0, 2).toLowerCase()
+  const l = lang || own || 'en'; const v = resolve(val, role, l); const text = SAMPLE[l] || SAMPLE.en
   if (nar.on && !nar.paused) narToggle()
   nar.try?.pause(); window.speechSynthesis?.cancel()
-  const pc = pcVoice(val) || pcVoice(v)
-  if (pc && !v.startsWith('win')) { const a = nar.try = new Audio(URL.createObjectURL(await sound('pc:' + pc.id, SAMPLE[pc.lang]))); a.playbackRate = ui.rate; a.onended = () => URL.revokeObjectURL(a.src); await a.play(); return }
-  const w = v.startsWith('win?') ? winPick(role, 'en') : winVoices().find(x => x.name === v.slice(4))
-  if (!w) throw new Error('No Windows voices were found on this PC.')
-  const u = nar.u = new SpeechSynthesisUtterance(SAMPLE.en); u.voice = w; u.lang = w.lang; u.rate = ui.rate
+  if (v.startsWith('none:')) throw new Error(noVoice(l))
+  if (v.startsWith('pc:')) { const a = nar.try = new Audio(URL.createObjectURL(await sound(v, text))); a.playbackRate = ui.rate; a.onended = () => URL.revokeObjectURL(a.src); await a.play(); return }
+  const w = winVoices().find(x => x.name === v.slice(4))
+  const u = nar.u = new SpeechSynthesisUtterance(text); u.voice = w; u.lang = w.lang; u.rate = ui.rate
   speechSynthesis.speak(u)
 })
 /* The one-time download of the offline voices. */
@@ -279,12 +313,16 @@ function drawGet () {
       : [h('p', {}, 'Natural voices run on this PC, work offline and cost nothing. They need one download of about 360 MB.'), s.error && h('p', { className: 'err' }, s.error[0].toUpperCase() + s.error.slice(1) + '.'), h('button', { className: 'main', onclick: getVoices }, s.done ? 'Continue the download' : 'Download natural voices')]).filter(Boolean))
   }
 }
+let voiceLang = '' // the language whose voices are shown; empty follows the page
+const pageLang = () => book ? langOf([...blocks()].slice(0, 60).map(e => e.textContent).join(' ')) : 'en'
 async function pVoice () {
   await loadVoices(true); const people = book ? await api('cast?b=' + book.id) : []
-  const pick = (label, k, role, auto) => h('div', { className: 'f' }, h('span', {}, label), h('div', { className: 'pair' }, voiceSelect(label, ui[k], auto, x => { ui[k] = x; saveUI(); narRevoice() }), h('button', { onclick: () => hear(role, ui[k]) }, 'Hear')))
-  const autoName = role => { const v = resolve('', role, SAMPLE.en); return 'Automatic (' + voiceName(v) + ')' }
+  const lang = voiceLang || pageLang(); const have = new Set(['en', lang, ...voiceInfo.voices.map(v => v.lang.slice(0, 2)), ...winVoices().map(v => v.lang.slice(0, 2).toLowerCase())])
+  const pick = (label, k, role, auto) => h('div', { className: 'f' }, h('span', {}, label), h('div', { className: 'pair' }, voiceSelect(label, chosen(k, lang), auto, x => { chooseVoice(k, lang, x); narRevoice() }, lang), h('button', { onclick: () => hear(role, chosen(k, lang), lang) }, 'Hear')))
+  const autoName = role => { const v = resolve('', role, lang); return 'Automatic (' + voiceName(v) + ')' }
   if (!pcReady()) setTimeout(() => { drawGet(); if (voiceInfo.status.phase) run(pollVoices)() })
-  return ['Voices', !pcReady() && h('div', { className: 'getv' }), pick('Narrator', 'voice', 'n', autoName('n')),
+  return ['Voices', !pcReady() && h('div', { className: 'getv' }), field('Voices for text in', h('select', { onchange: e => { voiceLang = e.target.value; redraw() } }, Object.keys(LANG).filter(l => have.has(l)).map(l => h('option', { value: l, selected: l === lang }, LANG[l])))),
+    resolve('', 'n', lang).startsWith('none:') && h('p', { className: 'err' }, noVoice(lang)), pick('Narrator', 'voice', 'n', autoName('n')),
     check('Use different voices for characters', ui.cast, x => { ui.cast = x; saveUI(); redraw(); narRevoice() }),
     ui.cast && pick('Men without their own voice', 'voiceM', 'm', autoName('m')), ui.cast && pick('Women without their own voice', 'voiceF', 'f', autoName('f')),
     check('Continue to the next chapter', ui.autoNext, x => { ui.autoNext = x; saveUI() }),
@@ -292,7 +330,7 @@ async function pVoice () {
     pcReady() && h('div', { className: 'acts', style: 'margin-top:18px' }, h('button', { className: 'link', onclick: () => dialog(false, h('h2', {}, 'Remove the natural voices?'), h('p', {}, 'This frees about 400 MB. Reading aloud will use Windows voices until you download them again.'), h('div', { className: 'acts' }, h('button', { className: 'main', onclick: run(async () => { narStop(); await api('voices', { do: 'remove' }); clips.clear(); $('#dlg').close(); await loadVoices(true); redraw() }) }, 'Remove'), h('button', { onclick: () => $('#dlg').close() }, 'Cancel'))) }, 'Remove the natural voices from this PC'))]
 }
 function castList (people) {
-  if (!people.length) return h('p', { className: 'note' }, 'No speaking characters were found. This needs English text with quotation marks, so the narrator reads everything.')
+  if (!people.length) return h('p', { className: 'note' }, 'No speaking characters were found. The app looks for them in English text with quotation marks. Without them, the narrator reads everything.')
   const list = h('div')
   const save = (p, o) => run(async () => { Object.assign(p, o); await api('cast', { b: book.id, name: p.name, voice: p.voice, gender: p.gender }); narRevoice() })()
   const row = p => h('div', { className: 'item who' }, h('div', { className: 'top' }, h('span', { className: 't' }, p.name), h('small', {}, plural(p.lines, 'line'))),

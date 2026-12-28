@@ -6,11 +6,15 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"tezreader/cast"
+	"tezreader/epub"
+	"tezreader/rules"
 	"tezreader/store"
 	"tezreader/voice"
 )
@@ -45,22 +49,62 @@ type bookCast struct {
 	cast *cast.Cast
 }
 
-// cast reads a novel once to find its characters, and again after edits.
-func (s *Server) cast(id string) (*bookCast, error) {
+// cast reads a novel once to find its characters, and again after edits. With
+// orig it reads the book as it was before any edit.
+func (s *Server) cast(id string, orig bool) (*bookCast, error) {
 	b, err := s.book(id)
 	if err != nil {
 		return nil, err
 	}
 	s.castMu.Lock()
 	defer s.castMu.Unlock()
-	rev := s.St.Revision()
-	if c := s.casts[id]; c != nil && c.rev == rev {
+	k, rev := castKey{id, orig}, s.St.Revision()
+	if orig {
+		rev = 0 // it never changes
+	}
+	if c := s.casts[k]; c != nil && c.rev == rev {
 		return c, nil
 	}
-	t := s.visible(b)
+	var t [][]string
+	if orig {
+		src := s.texts(b)
+		t = make([][]string, len(src))
+		each(len(src), func(ch int) {
+			t[ch] = make([]string, len(src[ch]))
+			for i, p := range src[ch] {
+				t[ch][i] = epub.Plain(p)
+			}
+		})
+	} else {
+		t = s.visible(b)
+	}
 	c := &bookCast{rev, t, cast.New(t)}
-	s.casts = map[string]*bookCast{id: c} // one novel at a time is enough
+	for old := range s.casts { // one novel at a time is enough
+		if old.id != id {
+			delete(s.casts, old)
+		}
+	}
+	if s.casts == nil {
+		s.casts = map[castKey]*bookCast{}
+	}
+	s.casts[k] = c
 	return c, nil
+}
+
+type castKey struct {
+	id   string
+	orig bool
+}
+
+// castBoth returns the characters of the text on screen. For a novel with edits
+// it adds those of the original, because speakers can only be found in English
+// and a translated novel keeps the voices of its characters.
+func (s *Server) castBoth(id string) (now, orig *bookCast, err error) {
+	if now, err = s.cast(id, false); err != nil || len(s.St.Edited(id)) == 0 {
+		return now, nil, err
+	}
+	orig, err = s.cast(id, true)
+	return now, orig, err
 }
 
 type personOut struct {
@@ -71,7 +115,7 @@ type personOut struct {
 }
 
 func (s *Server) people(id string) (any, error) {
-	c, err := s.cast(id)
+	c, orig, err := s.castBoth(id)
 	if err != nil {
 		return nil, err
 	}
@@ -79,10 +123,25 @@ func (s *Server) people(id string) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	out := []personOut{}
+	out, at := []personOut{}, map[string]int{}
+	add := func(name string, p cast.Person) {
+		if i, ok := at[name]; ok {
+			out[i].Lines = max(out[i].Lines, p.Lines)
+			return
+		}
+		at[name] = len(out)
+		out = append(out, personOut{name, p.Lines, p.Gender, v.Roles[name]})
+		delete(v.Roles, name)
+	}
 	for _, p := range c.cast.People {
-		out = append(out, personOut{p.Name, p.Lines, p.Gender, v.Roles[p.Name]})
-		delete(v.Roles, p.Name)
+		add(p.Name, p)
+	}
+	if orig != nil {
+		m := rules.New(s.St.Rules(id))
+		for _, p := range orig.cast.People {
+			n, _ := m.Apply(p.Name)
+			add(n, p)
+		}
 	}
 	for n, r := range v.Roles { // renamed, or added by hand
 		out = append(out, personOut{Name: n, Role: r})
@@ -91,8 +150,13 @@ func (s *Server) people(id string) (any, error) {
 	return out, nil
 }
 
-func (s *Server) speech(id string, ch int) (any, error) {
-	c, err := s.cast(id)
+// speech returns the lines of one chapter with their speakers, as the novel is
+// now or, with raw, as it was before any edit.
+func (s *Server) speech(id string, ch int, raw bool) (any, error) {
+	c, orig, err := s.castBoth(id)
+	if raw {
+		orig, err = s.cast(id, true)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -113,7 +177,53 @@ func (s *Server) speech(id string, ch int) (any, error) {
 	for n, r := range v.Roles {
 		sex[n] = r.Gender
 	}
-	return c.cast.Chapter(c.text[ch], fix, sex), nil
+	if orig == nil {
+		return c.cast.Chapter(c.text[ch], fix, sex), nil
+	}
+	// The original has the names as they were before word fixes.
+	m := rules.New(s.St.Rules(id))
+	was := orig.cast.Chapter(orig.text[ch], fix, sex)
+	for _, l := range was {
+		for i := range l {
+			if l[i].Who != "" {
+				l[i].Who, _ = m.Apply(l[i].Who)
+				if g := sex[l[i].Who]; g != "" {
+					l[i].Gender = g
+				}
+			}
+		}
+	}
+	if raw {
+		return was, nil
+	}
+	now := c.cast.Chapter(c.text[ch], fix, sex)
+	ed := s.St.Edits(id, ch)
+	for i, l := range now {
+		if e, ok := ed[i]; !ok || e.Src != "ai" || i >= len(was) {
+			continue
+		}
+		who := slices.IndexFunc(was[i], func(x cast.Seg) bool { return x.Speech && x.Who+x.Gender != "" })
+		for k := range l {
+			if l[k].Speech && who >= 0 && (l[k].Who == "" || !latin(l[k].Text)) {
+				l[k].Who, l[k].Gender = was[i][who].Who, was[i][who].Gender
+			}
+		}
+	}
+	return now, nil
+}
+
+// latin reports whether most letters of a text are Latin ones.
+func latin(t string) bool {
+	n, all := 0, 0
+	for _, r := range t {
+		if unicode.IsLetter(r) {
+			all++
+			if unicode.Is(unicode.Latin, r) {
+				n++
+			}
+		}
+	}
+	return n*2 >= all
 }
 
 func (s *Server) voiceRoutes() {
@@ -123,7 +233,7 @@ func (s *Server) voiceRoutes() {
 		if err != nil {
 			return nil, errors.New("that chapter does not exist")
 		}
-		return s.speech(r.URL.Query().Get("b"), ch)
+		return s.speech(r.URL.Query().Get("b"), ch, r.URL.Query().Get("orig") != "")
 	})
 	post(s, "/api/cast", func(v struct {
 		Book string `json:"b"`
