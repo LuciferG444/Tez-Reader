@@ -1,0 +1,138 @@
+// Tez Reader: a fast EPUB reader for Windows.
+package main
+
+import (
+	"context"
+	"embed"
+	"io/fs"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+
+	"github.com/wailsapp/wails/v2"
+	"github.com/wailsapp/wails/v2/pkg/options"
+	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
+	"github.com/wailsapp/wails/v2/pkg/options/windows"
+	"github.com/wailsapp/wails/v2/pkg/runtime"
+
+	"tezreader/server"
+	"tezreader/store"
+	"tezreader/voice"
+)
+
+//go:embed frontend
+var assets embed.FS
+
+type window struct{ W, H int }
+
+func bookArg(args []string, dir string) string {
+	for _, a := range args {
+		if e := filepath.Ext(a); strings.EqualFold(e, ".epub") || strings.EqualFold(e, ".zip") {
+			if !filepath.IsAbs(a) {
+				a = filepath.Join(dir, a)
+			}
+			return a
+		}
+	}
+	return ""
+}
+
+const instance = "tez-reader-5b1f7c0e"
+
+func main() {
+	if voice.Main() {
+		return
+	}
+	// A second start only hands its file to the window that is already open. It
+	// must not touch the library, which that window is using.
+	if running() {
+		_ = wails.Run(&options.App{AssetServer: &assetserver.Options{Handler: http.NotFoundHandler()}, SingleInstanceLock: &options.SingleInstanceLock{UniqueId: instance}})
+		return
+	}
+	base, err := os.UserConfigDir()
+	if err != nil {
+		base = "."
+	}
+	dir := filepath.Join(base, "TezReader")
+	ui, _ := fs.Sub(assets, "frontend")
+	home, err := os.UserHomeDir()
+	if err != nil {
+		home = dir
+	}
+	s, err := server.New(dir, filepath.Join(home, "Tez Reader Library"), ui)
+	if err != nil {
+		fatal(err)
+	}
+
+	var ctx context.Context
+	var once sync.Once
+	cwd, _ := os.Getwd()
+	first := bookArg(os.Args[1:], cwd)
+	filter := []runtime.FileFilter{{DisplayName: "EPUB books (*.epub)", Pattern: "*.epub"}}
+	readable := []runtime.FileFilter{{DisplayName: "Books (*.epub, *.zip)", Pattern: "*.epub;*.zip"}}
+	s.Startup = func() (p string) { once.Do(func() { p = first }); return }
+	s.PickOpen = func() (string, error) {
+		return runtime.OpenFileDialog(ctx, runtime.OpenDialogOptions{Title: "Open a book", Filters: readable})
+	}
+	s.PickSave = func(name, in string) (string, error) {
+		return runtime.SaveFileDialog(ctx, runtime.SaveDialogOptions{Title: "Save edited copy", DefaultDirectory: in, DefaultFilename: name, Filters: filter})
+	}
+	s.PickDir = func() (string, error) {
+		return runtime.OpenDirectoryDialog(ctx, runtime.OpenDialogOptions{Title: "Choose where to keep the library", CanCreateDirectories: true})
+	}
+	s.Show = showFolder
+	s.CopyAll()
+	s.Browse = func(u string) { runtime.BrowserOpenURL(ctx, u) }
+	open := func(p string) {
+		if p != "" {
+			runtime.EventsEmit(ctx, "open", p)
+		}
+	}
+
+	size := window{1240, 860}
+	winFile := filepath.Join(dir, "window.json")
+	_ = store.Load(winFile, &size)
+	size.W, size.H = fit(size.W, size.H)
+
+	err = wails.Run(&options.App{
+		Title:            "Tez Reader",
+		Width:            size.W,
+		Height:           size.H,
+		MinWidth:         minW,
+		MinHeight:        minH,
+		BackgroundColour: options.NewRGB(247, 248, 247),
+		AssetServer:      &assetserver.Options{Handler: s},
+		OnStartup: func(c context.Context) {
+			ctx = c
+			runtime.OnFileDrop(c, func(_, _ int, paths []string) { open(bookArg(paths, cwd)) })
+		},
+		OnBeforeClose: func(c context.Context) bool {
+			if !runtime.WindowIsMaximised(c) && !runtime.WindowIsFullscreen(c) && !runtime.WindowIsMinimised(c) {
+				w, h := runtime.WindowGetSize(c)
+				_ = store.Save(winFile, window{w, h})
+			}
+			return false
+		},
+		OnShutdown:               func(context.Context) { s.Stop() },
+		EnableDefaultContextMenu: false,
+		DragAndDrop:              &options.DragAndDrop{EnableFileDrop: true, DisableWebViewDrop: true},
+		SingleInstanceLock: &options.SingleInstanceLock{
+			UniqueId: instance,
+			OnSecondInstanceLaunch: func(d options.SecondInstanceData) {
+				runtime.WindowUnminimise(ctx)
+				runtime.Show(ctx)
+				open(bookArg(d.Args, d.WorkingDirectory))
+			},
+		},
+		Windows: &windows.Options{
+			WebviewUserDataPath:  filepath.Join(dir, "webview"),
+			IsZoomControlEnabled: false,
+			Theme:                windows.SystemDefault,
+		},
+	})
+	if err != nil {
+		fatal(err)
+	}
+}
