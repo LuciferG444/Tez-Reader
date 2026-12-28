@@ -16,7 +16,7 @@ const libraryName = "Tez Reader Library"
 // on an unplugged drive, the app still starts and says so.
 func (s *Server) openLibrary(lib string) error {
 	root := s.set.Library
-	if root == "" { // the first start, or the first one since version 1.5
+	if root == "" { // the first start, or the first one since the library folder was added
 		if err := store.Migrate(s.dir, lib); err != nil {
 			return errors.New("your novels could not be moved to " + lib + ": " + err.Error())
 		}
@@ -48,7 +48,7 @@ func (s *Server) setLibrary(root string) error {
 	return store.Save(s.setPath(), &s.set)
 }
 
-// CopyAll brings novels from before version 1.5 into the library folder.
+// CopyAll brings novels from the older hidden folder into the library folder.
 func (s *Server) CopyAll() {
 	s.copies.Go(func() {
 		for _, e := range s.St.Uncopied() {
