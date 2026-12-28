@@ -115,7 +115,7 @@ func TestExport(t *testing.T) {
 	m := rules.New([]rules.Rule{{ID: "1", Find: "Yen", Replace: "Yan", Whole: true}})
 	dst := filepath.Join(t.TempDir(), "o.epub")
 	ed := map[int]Edit{0: {Text: "Chapter <i>1</i> <Skill>"}}
-	err := b.Export(dst, func(int) map[int]Edit { return ed }, m, func(s string, _ int) string { o, _ := m.Apply(s); return o }, "")
+	err := b.Export(dst, func(int) map[int]Edit { return ed }, m, func(s string, _ int) string { o, _ := m.Apply(s); return o }, "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

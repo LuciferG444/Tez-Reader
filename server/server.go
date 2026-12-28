@@ -74,6 +74,10 @@ type Server struct {
 	castMu sync.Mutex
 	casts  map[string]*bookCast
 
+	artMu sync.Mutex
+	art   *artJob
+	Draw  func(context.Context, ai.Config, ai.Drawing) ([]byte, error)
+
 	jobMu sync.Mutex
 	job   *job
 }
@@ -82,7 +86,7 @@ type Server struct {
 // person chose, or lib.
 func New(dir, lib string, ui fs.FS) (*Server, error) {
 	pdf.CacheDir = filepath.Join(dir, "cache")
-	s := &Server{dir: dir, ui: ui, mux: http.NewServeMux(), open: map[string]*epub.Book{}, text: map[string][][]string{}, Complete: ai.Complete, Voice: voice.NewHost(filepath.Join(dir, "voice"))}
+	s := &Server{dir: dir, ui: ui, mux: http.NewServeMux(), open: map[string]*epub.Book{}, text: map[string][][]string{}, Complete: ai.Complete, Draw: ai.Draw, Voice: voice.NewHost(filepath.Join(dir, "voice"))}
 	if err := store.Load(s.setPath(), &s.set); err != nil {
 		return nil, err
 	}
@@ -605,6 +609,7 @@ func (s *Server) routes() {
 		_, _ = w.Write(d)
 	})
 	s.voiceRoutes()
+	s.artRoutes()
 	files := http.FileServerFS(s.ui)
 	s.mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) { files.ServeHTTP(w, r) })
 }
@@ -683,7 +688,7 @@ func (s *Server) export(id string) (any, error) {
 		}
 	}
 	m := rules.New(s.St.Rules(id))
-	err = b.Export(dst, func(ch int) map[int]epub.Edit { return s.St.Edits(id, ch) }, m, s.titler(b), "")
+	err = b.Export(dst, func(ch int) map[int]epub.Edit { return s.St.Edits(id, ch) }, m, s.titler(b), "", s.placedPics(b))
 	return map[string]string{"path": dst}, err
 }
 

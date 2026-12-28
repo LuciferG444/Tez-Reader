@@ -60,7 +60,7 @@ func TestZippedFolder(t *testing.T) {
 		"My Book/a.html":                 `<p>x</p>`, "other.txt": "no",
 	}))
 	out := filepath.Join(t.TempDir(), "o.epub")
-	if err := b.Export(out, func(int) map[int]Edit { return nil }, rules.New(nil), func(s string, _ int) string { return s }, ""); err != nil {
+	if err := b.Export(out, func(int) map[int]Edit { return nil }, rules.New(nil), func(s string, _ int) string { return s }, "", nil); err != nil {
 		t.Fatal(err)
 	}
 	o := open(t, out)
@@ -93,7 +93,7 @@ func TestLooseChapters(t *testing.T) {
 		t.Fatal("identity is not stable")
 	}
 	out := filepath.Join(t.TempDir(), "o.epub")
-	if err := b.Export(out, func(int) map[int]Edit { return nil }, rules.New(nil), func(s string, _ int) string { return s }, ""); err != nil {
+	if err := b.Export(out, func(int) map[int]Edit { return nil }, rules.New(nil), func(s string, _ int) string { return s }, "", nil); err != nil {
 		t.Fatal(err)
 	}
 	o := open(t, out)
