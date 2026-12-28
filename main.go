@@ -116,7 +116,7 @@ func main() {
 			return false
 		},
 		OnShutdown:               func(context.Context) { s.Stop() },
-		EnableDefaultContextMenu: false,
+		EnableDefaultContextMenu: true, // for spelling suggestions; it shows only on text
 		DragAndDrop:              &options.DragAndDrop{EnableFileDrop: true, DisableWebViewDrop: true},
 		SingleInstanceLock: &options.SingleInstanceLock{
 			UniqueId: instance,

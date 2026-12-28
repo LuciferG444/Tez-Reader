@@ -6,12 +6,14 @@
 <meta name="viewport" content="width=device-width">
 <title>Tez Reader</title>
 <link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="write.css">
 </head>
 <body data-theme="light">
 <section id="library">
   <header class="bar">
     <h1>Tez Reader</h1>
     <span class="grow"></span>
+    <button id="lib-write" title="Write your own novels">Be a Writer</button>
     <button id="lib-names" class="quiet" title="Word and name fixes for all novels">Names</button>
     <button id="lib-voice" class="quiet" title="Voices for reading aloud">Voices</button>
     <button id="lib-ai" class="quiet" title="Set up AI tools for translation and editing">AI</button>
@@ -58,6 +60,34 @@
   </footer>
 </section>
 
+<section id="writer" hidden>
+  <div id="w-home" hidden></div>
+  <div id="w-desk" hidden>
+    <header class="bar">
+      <button id="w-back" class="quiet" title="Back to my novels">‹ My novels</button>
+      <button id="w-chapters" class="quiet" aria-pressed="true" title="Show or hide the chapter list">Chapters</button>
+      <div id="w-where" class="grow"></div>
+      <span id="w-tabs"></span>
+      <button id="w-export" class="quiet" title="Save the novel as an EPUB">Export</button>
+      <button id="w-focus" class="quiet" title="Only the page (F9)">Focus</button>
+      <span class="win"></span>
+    </header>
+    <div id="w-tools" role="toolbar" aria-label="Writing tools"></div>
+    <div id="w-find" hidden></div>
+    <div id="w-stage">
+      <nav id="w-list" aria-label="Chapters"></nav>
+      <div id="w-scroll"><div id="w-sheet">
+        <textarea id="w-title" rows="1" aria-label="Chapter title"></textarea>
+        <div id="w-page" contenteditable="true" spellcheck="true" role="textbox" aria-multiline="true" aria-label="Chapter text"></div>
+        <div id="w-foot" hidden></div>
+      </div></div>
+      <aside id="w-panel" hidden></aside>
+    </div>
+    <footer id="w-status"></footer>
+    <button id="w-leave" class="quiet" hidden title="Leave focus (Esc)">Leave focus</button>
+  </div>
+</section>
+
 <div id="seltools" hidden></div>
 <div id="job" hidden></div>
 <div id="toast" role="status" hidden></div>
@@ -65,6 +95,8 @@
 <script src="util.js"></script>
 <script src="narrate.js"></script>
 <script src="art.js"></script>
+<script src="names.js"></script>
+<script src="write.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -331,6 +331,7 @@ func (s *Server) controlJob(act string) error {
 func (s *Server) Stop() {
 	s.Voice.Stop()
 	s.stopDrawing()
+	s.stopEdit()
 	defer s.copies.Wait()
 	_ = s.controlJob("cancel")
 	s.jobMu.Lock()
