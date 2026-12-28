@@ -1,7 +1,9 @@
 package ai
 
 import (
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strconv"
 	"syscall"
 )
@@ -19,3 +21,22 @@ func killTree(c *exec.Cmd) error {
 	}
 	return nil
 }
+
+// Shell is what this system calls the place to type commands.
+const Shell = "PowerShell"
+
+func places() []string {
+	home, _ := os.UserHomeDir()
+	l := []string{filepath.Join(home, ".local", "bin")}
+	if d := os.Getenv("LOCALAPPDATA"); d != "" {
+		l = append(l, filepath.Join(d, "Programs", "OpenAI", "Codex", "bin"), filepath.Join(d, "agy", "bin"), filepath.Join(d, "Microsoft", "WinGet", "Links"), filepath.Join(d, "Microsoft", "WindowsApps"))
+	}
+	if d := os.Getenv("APPDATA"); d != "" {
+		l = append(l, filepath.Join(d, "npm"))
+	}
+	return l
+}
+
+func fileNames(id string) []string { return []string{id + ".exe", id + ".cmd"} }
+
+func toolPath(string) string { return os.Getenv("PATH") }

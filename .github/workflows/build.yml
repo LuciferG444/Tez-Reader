@@ -1,0 +1,158 @@
+# Tests and builds Tez Reader for every system. When main gets a version that
+# has no release yet, the files are published on the Releases page.
+name: Build
+on:
+  push:
+    branches: ["**"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+env:
+  WAILS: github.com/wailsapp/wails/v2/cmd/wails@v2.17.5
+
+jobs:
+  windows:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with: { go-version-file: go.mod }
+      - run: sudo apt-get update && sudo apt-get install -y nsis
+      - run: go install "$WAILS"
+      - run: wails build -platform windows/amd64 -nsis -skipbindings -s -trimpath -webview2 embed
+      - run: |
+          cd build/bin && ls -l
+          mv TezReader.exe TezReader-Windows.exe
+          mv *nstaller*.exe TezReader-Windows-Setup.exe
+      - uses: actions/upload-artifact@v5
+        with: { name: windows, path: build/bin/*.exe, if-no-files-found: error }
+
+  windows-test:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with: { go-version-file: go.mod }
+      - run: go test ./...
+
+  linux:
+    strategy:
+      matrix:
+        # An older Ubuntu, so that the app also runs on older systems.
+        os: [ubuntu-22.04, ubuntu-22.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with: { go-version-file: go.mod }
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev imagemagick xvfb openbox wmctrl dbus-x11
+      - run: go install "$WAILS"
+      - run: wails build -tags webkit2_41 -skipbindings -s -trimpath
+      - run: build/linux/package.sh
+      - run: go test -tags webkit2_41 ./...
+      - name: Read aloud with the real voices
+        run: go test ./voice -run TestSpeak -v
+        env: { TEZ_VOICE: "${{ runner.temp }}/voice" }
+      - name: Install and start the app
+        run: |
+          sudo apt-get install -y ./build/bin/*.deb
+          xvfb-run -a -s "-screen 0 1366x768x24" dbus-run-session -- sh -c 'openbox & sleep 1; build/try.sh /usr/bin/tez-reader'
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with: { name: "shots-${{ matrix.os }}", path: build/shots }
+      - uses: actions/upload-artifact@v5
+        with:
+          name: ${{ matrix.os }}
+          path: |
+            build/bin/*.deb
+            build/bin/*.tar.gz
+          if-no-files-found: error
+
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with: { go-version-file: go.mod }
+      - run: go install "$WAILS"
+      - run: wails build -platform darwin/universal -skipbindings -s -trimpath
+      - run: build/darwin/package.sh
+      - uses: actions/upload-artifact@v5
+        with: { name: mac, path: build/bin/*.dmg, if-no-files-found: error }
+
+  mac-test:
+    needs: mac
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with: { go-version-file: go.mod }
+      - uses: actions/download-artifact@v6
+        with: { name: mac, path: build/bin }
+      - name: Start the app
+        run: |
+          hdiutil attach build/bin/TezReader-Mac.dmg -nobrowse -mountpoint /tmp/tez
+          cp -R "/tmp/tez/Tez Reader.app" build/bin/
+          plutil -lint "build/bin/Tez Reader.app/Contents/Info.plist"
+          lipo -archs "build/bin/Tez Reader.app/Contents/MacOS/TezReader"
+          build/try.sh "build/bin/Tez Reader.app"
+      - name: Show
+        if: always()
+        run: |
+          say -v '?' | grep -E 'en_|hi_IN' | cut -c1-60
+          sips -Z 1100 -s format jpeg -s formatOptions 45 build/shots/mac.png --out /tmp/m.jpg >/dev/null; echo "IMG $(base64 -i /tmp/m.jpg | tr -d '\n')"
+      - run: go test ./...
+      - name: Read aloud with the real voices
+        run: go test ./voice -run TestSpeak -v
+        env: { TEZ_VOICE: "${{ runner.temp }}/voice" }
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with: { name: "shots-${{ matrix.os }}", path: build/shots }
+
+  release:
+    if: github.ref == 'refs/heads/main'
+    needs: [windows, windows-test, linux, mac, mac-test]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+    steps:
+      - uses: actions/checkout@v5
+      - id: v
+        run: |
+          v=v$(jq -r .info.productVersion wails.json)
+          gh release view "$v" >/dev/null 2>&1 && echo "$v is already published" || echo "new=$v" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v6
+        if: steps.v.outputs.new
+        with: { path: files, pattern: "{windows,mac,ubuntu-*}", merge-multiple: true }
+      - if: steps.v.outputs.new
+        run: |
+          ls -l files
+          cat > notes.md <<'N'
+          | Computer | File |
+          | --- | --- |
+          | Windows 10 or 11 | **TezReader-Windows-Setup.exe**, or TezReader-Windows.exe to run it without installing |
+          | Mac with macOS 13 or later, Apple or Intel | **TezReader-Mac.dmg** |
+          | Ubuntu, Debian, Mint | **TezReader-Linux-x86_64.deb** |
+          | Fedora, Arch and others | **TezReader-Linux-x86_64.tar.gz** |
+          | Linux on ARM | the files that end in aarch64 |
+
+          The app is not signed, so Windows and macOS show a warning the first time. [How to open it](https://github.com/LuciferG444/Tez-Reader#install)
+
+          The Mac and Linux versions are new and have had little use on real computers so far. Please report problems under Issues.
+          N
+          gh release create "${{ steps.v.outputs.new }}" files/* --target "$GITHUB_SHA" --title "Tez Reader $(jq -r .info.productVersion wails.json)" --notes-file notes.md

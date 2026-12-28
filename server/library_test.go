@@ -97,6 +97,7 @@ func TestLibraryFromBefore15(t *testing.T) {
 
 func TestPDF(t *testing.T) {
 	c, _ := setup(t, 1, 1)
+	c.s.closeBooks() // or it stays open for a while, and Windows cannot delete it
 	d := t.TempDir()
 	p := filepath.Join(d, "x.pdf")
 	data, err := os.ReadFile("../pdf/testdata/novel.pdf")

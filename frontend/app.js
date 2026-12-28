@@ -1,6 +1,5 @@
 'use strict'
 const LANGS = ['English', 'Hindi', 'Hinglish (Hindi in Latin letters)', 'Spanish', 'French', 'German', 'Portuguese', 'Indonesian', 'Vietnamese', 'Bengali', 'Tamil', 'Telugu', 'Marathi', 'Urdu', 'Arabic', 'Russian', 'Japanese', 'Korean', 'Chinese']
-const FONTS = { Georgia: 'Georgia,"Nirmala UI",serif', 'Sitka Text': '"Sitka Text",Georgia,"Nirmala UI",serif', Cambria: 'Cambria,"Nirmala UI",serif', 'Segoe UI': '"Segoe UI","Nirmala UI",sans-serif', Verdana: 'Verdana,"Nirmala UI",sans-serif', 'Nirmala UI': '"Nirmala UI",sans-serif' }
 const THEMES = [['light', 'Light'], ['sepia', 'Sepia'], ['gray', 'Gray'], ['dark', 'Dark'], ['black', 'Black']]
 const PAPERS = { White: '#ffffff', Cream: '#fbf5e6', Sepia: '#f0e2c4', Green: '#dcebdc', 'Light gray': '#d9dbda', Gray: '#4a4d4c', 'Dark blue': '#17202e', Black: '#000000' }
 const INKS = { Black: '#000000', 'Dark gray': '#3a3d3c', Brown: '#4b3520', 'Dark blue': '#1d3557', 'Light gray': '#c4c8c6', White: '#ffffff', Amber: '#f0c27a', 'Light green': '#a8d5a2' }
@@ -12,7 +11,7 @@ const saveUI = wait(run(() => api('settings', { ui })), 400)
 function look () {
   const r = document.documentElement.style
   document.body.dataset.theme = ui.theme
-  r.setProperty('--size', ui.size + 'px'); r.setProperty('--lead', ui.lead); r.setProperty('--width', ui.width + 'rem'); r.setProperty('--font', FONTS[ui.font] || FONTS.Georgia)
+  r.setProperty('--size', ui.size + 'px'); r.setProperty('--lead', ui.lead); r.setProperty('--width', ui.width + 'rem'); r.setProperty('--font', fontOf(ui.font))
   $('#view').classList.toggle('pages', ui.mode === 'pages')
   $('#page').classList.toggle('marks', ui.marks)
   r.setProperty('--cols', ui.cols)
@@ -221,7 +220,7 @@ function turn (d) {
   else view.scrollTop += d * (view.clientHeight - 60)
 }
 let pend = null; let shownToc = null
-const saveP = wait(() => flush(), 600)
+const saveP = wait(() => flush(), MAC ? 150 : 600)
 async function flush () { if (pend) { const p = pend; pend = null; try { await api('progress', p) } catch {} } }
 function moved () {
   if (!book) return
@@ -510,7 +509,7 @@ async function pAI () {
   if (from > book.chapters || (from === 1 && to === 1)) { from = ch + 1; to = Math.min(book.chapters, ch + 10) }
   const pickTool = h('select', { onchange: run(async e => { if (e.target.value === '+') return aiSetup(); await api('settings', { provider: e.target.value }); drawPanel() }) }, !cur && h('option', { selected: true, disabled: true }, 'Choose an AI tool'), ts.map(t => h('option', { value: t.id, selected: t.id === S.provider }, t.name + (t.found ? '' : ' (not found)'))), h('option', { value: '+' }, 'Set up AI tools…'))
   const out = ['AI', field('Tool', pickTool)]
-  if (cur && !cur.found) out.push(h('p', { className: 'err' }, cur.name + (cur.kind === 'local' ? ' is not running on this PC.' : ' is not installed on this PC.')), h('div', { className: 'acts' }, h('button', { onclick: aiSetup }, 'Set it up')))
+  if (cur && !cur.found) out.push(h('p', { className: 'err' }, cur.name + (cur.kind === 'local' ? ` is not running on this ${PC}.` : ` is not installed on this ${PC}.`)), h('div', { className: 'acts' }, h('button', { onclick: aiSetup }, 'Set it up')))
   out.push(h('div', { className: 'f' }, h('span', {}, 'What to do')), seg([['translate', 'Translate'], ['fix', 'Fix rough translation'], ['custom', 'Custom']], ui.task, v => { ui.task = v; saveUI(); drawPanel() }))
   if (ui.task === 'translate') out.push(field('Into', h('input', { type: 'text', value: ui.lang, list: 'langs', oninput: e => { ui.lang = e.target.value; saveUI() } })), h('datalist', { id: 'langs' }, LANGS.map(l => h('option', { value: l }))))
   out.push(field(ui.task === 'custom' ? 'What should the AI change?' : 'Extra instructions (optional)', h('textarea', { value: ui.extra, placeholder: ui.task === 'custom' ? 'Example: make the dialogue less formal' : 'Example: keep honorifics like senior brother', oninput: e => { ui.extra = e.target.value; saveUI() } })))
@@ -549,7 +548,7 @@ const aiSetup = run(async () => {
     const msg = h('small'); const more = h('div')
     const save = o => run(() => api('settings', o))()
     if (t.kind === 'cli') {
-      more.append(t.found ? h('small', {}, 'Found on this PC. If the test says you are signed out, run this in PowerShell:') : h('small', {}, 'To install, paste this in PowerShell. Then run the second line to sign in with your subscription.'), ...[!t.found && t.install, t.signin].filter(Boolean).map(c => h('code', {}, c)))
+      more.append(t.found ? h('small', {}, `Found on this ${PC}. If the test says you are signed out, run this in ${SHELL}:`) : h('small', {}, `To install, paste this in ${SHELL}. Then run the second line to sign in with your subscription.`), ...[!t.found && t.install, t.signin].filter(Boolean).map(c => h('code', {}, c)))
     }
     if (t.kind === 'api') more.append(h('div', { className: 'f' }, h('input', { type: 'password', placeholder: S.hasKey[t.id] ? 'Key saved. Type to replace it' : 'API key', autocomplete: 'off', onchange: e => save({ keys: { [t.id]: e.target.value } }) })))
     if (t.kind !== 'manual') {
@@ -624,18 +623,19 @@ $('#prev').onclick = () => chapterBy(-1); $('#next').onclick = () => chapterBy(1
 $('#where').onclick = toNovel; $('#n-lib').onclick = run(library); $('#n-look').onclick = libLook; $('#n-more').onclick = e => popMenu(e.currentTarget, novelItems(nv.book.id))
 $('#track').onclick = e => { const r = e.currentTarget.getBoundingClientRect(); load(Math.min(book.chapters - 1, Math.floor((e.clientX - r.left) / r.width * book.chapters))) }
 view.addEventListener('wheel', () => { nar.hold = Date.now() + 8000 }, { passive: true })
-view.addEventListener('wheel', e => { if (paged() && !e.ctrlKey && Math.abs(e.deltaY) > 20 && !view.t) { view.t = setTimeout(() => { view.t = 0 }, 160); turn(e.deltaY > 0 ? 1 : -1) } }, { passive: true })
+view.addEventListener('wheel', e => { if (paged() && !e.ctrlKey && !e.metaKey && Math.abs(e.deltaY) > 20 && !view.t) { view.t = setTimeout(() => { view.t = 0 }, 160); turn(e.deltaY > 0 ? 1 : -1) } }, { passive: true })
 /* ---------- window buttons ---------- */
-// Windows draws the title bar, except in full screen, where these take over.
+// The system draws the title bar, except in full screen, where these take over.
 const icon = d => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 14 14'); s.setAttribute('width', 14); s.setAttribute('height', 14); s.setAttribute('aria-hidden', true); const p = document.createElementNS(s.namespaceURI, 'path'); p.setAttribute('d', d); s.append(p); return s }
 const winButton = (label, title, d, onclick, cls = '') => h('button', { className: 'quiet ' + cls, 'aria-label': label, title, onclick }, icon(d))
 let full = false
 function drawWin () {
   const r = window.runtime; if (!r) return
+  const bar = full && !MAC // a Mac shows its own title bar at the top edge
   for (const w of document.querySelectorAll('.win')) {
-    w.replaceChildren(...[full && winButton('Minimize', 'Minimize', 'M2 7h10', () => r.WindowMinimise()),
-      full ? winButton('Exit full screen', 'Exit full screen (F11)', 'M5 1v4H1M9 1v4h4M5 13V9H1M9 13V9h4', fullscreen) : winButton('Full screen', 'Full screen (F11)', 'M1 5V1h4M13 5V1H9M1 9v4h4M13 9v4H9', fullscreen),
-      full && winButton('Close', 'Close Tez Reader', 'M2 2l10 10M12 2L2 12', run(async () => { await flush(); await wFlush(); r.Quit() }), 'shut')].filter(Boolean))
+    w.replaceChildren(...[bar && winButton('Minimize', 'Minimize', 'M2 7h10', () => r.WindowMinimise()),
+      full ? winButton('Exit full screen', `Exit full screen (${FULLKEY})`, 'M5 1v4H1M9 1v4h4M5 13V9H1M9 13V9h4', fullscreen) : winButton('Full screen', `Full screen (${FULLKEY})`, 'M1 5V1h4M13 5V1H9M1 9v4h4M13 9v4H9', fullscreen),
+      bar && winButton('Close', 'Close Tez Reader', 'M2 2l10 10M12 2L2 12', run(async () => { await flush(); await wFlush(); r.Quit() }), 'shut')].filter(Boolean))
   }
 }
 const fullscreen = run(async () => { const r = window.runtime; if (!r) return; full = !(await r.WindowIsFullscreen()); if (full) r.WindowFullscreen(); else r.WindowUnfullscreen(); drawWin() })
@@ -643,22 +643,22 @@ const fullscreen = run(async () => { const r = window.runtime; if (!r) return; f
 function zoom (d) { ui.size = Math.max(13, Math.min(34, ui.size + d)); relook(); if (panel === 'look') drawPanel() }
 document.addEventListener('keydown', e => {
   if (!e.key) return
-  if (e.ctrlKey && e.key.toLowerCase() === 'o') { e.preventDefault(); pick(); return }
-  if (e.key === 'F11') { e.preventDefault(); fullscreen(); return }
+  if (ctrl(e) && e.key.toLowerCase() === 'o') { e.preventDefault(); pick(); return }
+  if (isFullKey(e)) { e.preventDefault(); fullscreen(); return }
   if (inWriter) { wKeys(e); return }
-  if (nv && !$('#dlg').open && !e.ctrlKey && !e.altKey) {
+  if (nv && !$('#dlg').open && !e.ctrlKey && !e.metaKey && !e.altKey) {
     if (e.key === 'Escape') { e.preventDefault(); if (e.target.matches('input')) e.target.blur(); else run(library)() } else if (e.key === 'Enter' && e.target === document.body) { e.preventDefault(); $('#n-go').click() }
     return
   }
   if (!book || $('#dlg').open) return
-  if (editing) { if (e.key === 'Escape') stopEdit(false); else if (e.key === 'Enter' && e.ctrlKey) { e.preventDefault(); stopEdit(true) } return }
-  if (e.ctrlKey) {
+  if (editing) { if (e.key === 'Escape') stopEdit(false); else if (e.key === 'Enter' && ctrl(e)) { e.preventDefault(); stopEdit(true) } return }
+  if (ctrl(e)) {
     const f = { f: () => { if (panel !== 'search') openPanel('search'); else $('#panel input').focus() }, '=': () => zoom(1), '+': () => zoom(1), '-': () => zoom(-1), arrowright: () => chapterBy(1), arrowleft: () => chapterBy(-1) }[e.key.toLowerCase()]
     if (f && !(e.target.matches('input,textarea') && e.key.startsWith('Arrow'))) { e.preventDefault(); f() }
     return
   }
   if (e.target.matches('input,textarea,select')) { if (e.key === 'Escape') e.target.blur(); return }
-  if (e.altKey || e.metaKey || (e.target.matches('button') && (e.key === ' ' || e.key === 'Enter'))) return
+  if (e.altKey || e.metaKey || e.ctrlKey || (e.target.matches('button') && (e.key === ' ' || e.key === 'Enter'))) return
   if (e.repeat && (paged() ? view.scrollLeft + view.clientWidth >= view.scrollWidth - 4 || view.scrollLeft < 4 : view.scrollTop + view.clientHeight >= view.scrollHeight - 4 || view.scrollTop < 4) && Date.now() - loadedAt < 700) { e.preventDefault(); return }
   const f = { ArrowRight: () => turn(1), ArrowLeft: () => turn(-1), PageDown: () => turn(1), PageUp: () => turn(-1), ' ': () => turn(e.shiftKey ? -1 : 1), Home: goTop, End: goEnd, ArrowDown: () => paged() ? turn(1) : (view.scrollTop += 60), ArrowUp: () => paged() ? turn(-1) : (view.scrollTop -= 60), Escape: () => panel ? openPanel(panel) : !$('#toc').hidden ? toggleToc() : run(library)(), c: toggleToc, o: toggleOrig, n: () => openPanel('names'), l: narToggle, s: () => narSkip(1), w: () => narSkip(-1), m: () => openPanel('notes'), b: toggleMark, a: () => openPanel('ai'), i: () => openPanel('art'), h: toNovel }[e.key.length === 1 ? e.key.toLowerCase() : e.key]
   if (f) { e.preventDefault(); f() }
@@ -670,7 +670,7 @@ run(async () => {
   try { document.body.dataset.theme = localStorage.theme || 'light' } catch {}
   const [s, start] = await Promise.all([api('settings'), api('startup')])
   Object.assign(ui, s.ui || {}); look()
-  window.runtime?.EventsOn('open', openPath); drawWin()
+  window.runtime?.EventsOn('closing', async () => { try { await flush(); await wFlush() } finally { window.runtime.Quit() } }); window.runtime?.EventsOn('open', openPath); drawWin()
   if (start) await openPath(start)
   if (!book && !nv) await (ui.room === 'writer' ? enterWriter() : library())
   if ((await api('folder')).lost && !book && !nv) await folderBox()

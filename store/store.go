@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"tezreader/epub"
@@ -343,7 +344,18 @@ func (s *Store) setRules(book string, r []rules.Rule) error {
 	return nil
 }
 
-func newID() string { return strconv.FormatInt(time.Now().UnixNano(), 36) }
+var lastID atomic.Int64
+
+// newID is the time, or a little more: clocks can stand still between two calls.
+func newID() string {
+	for {
+		old := lastID.Load()
+		n := max(time.Now().UnixNano(), old+1)
+		if lastID.CompareAndSwap(old, n) {
+			return strconv.FormatInt(n, 36)
+		}
+	}
+}
 
 // PutRule adds or updates a rule. A new rule describes a change to the text as
 // the reader sees it, so rules whose output contains the new Find are updated

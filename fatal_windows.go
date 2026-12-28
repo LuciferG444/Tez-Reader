@@ -8,6 +8,8 @@ import (
 	"golang.org/x/sys/windows"
 )
 
+const windowsApp, saveFirst = true, false
+
 // fatal shows a message box: a windowed app has no console to print to.
 func fatal(err error) {
 	t, _ := windows.UTF16PtrFromString("Tez Reader could not start.\n\n" + err.Error())

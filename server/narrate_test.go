@@ -10,7 +10,7 @@ import (
 
 func TestNarrate(t *testing.T) {
 	c, id := setup(t, 3, 4)
-	if err := c.call("/api/say", M{"voice": 3, "lang": "en", "text": "Hello."}, nil); err == nil || !strings.Contains(err.Error(), "not on this PC") {
+	if err := c.call("/api/say", M{"voice": 3, "lang": "en", "text": "Hello."}, nil); err == nil || !strings.Contains(err.Error(), "not on this computer") {
 		t.Fatal(err)
 	}
 	for i, x := range []string{`"Hello," said Lin Feng. He bowed.`, `"Who are you?" asked Su Yue.`} {
