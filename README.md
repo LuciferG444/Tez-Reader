@@ -2,8 +2,6 @@
 
 A fast novel reader for Windows. It opens EPUB and PDF books, fixes wrong names and words across a whole novel, translates chapters with the AI tool you already use, and reads aloud offline. It also has a separate place to write your own novels.
 
-**Version 1.0**
-
 ![Reading a novel with the chapter list and notes open](docs/reading.png)
 
 ## Features
