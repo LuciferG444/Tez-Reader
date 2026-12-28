@@ -130,7 +130,7 @@ func spoken(r []rune, from, open, end int) bool {
 	}
 	before := strings.TrimSpace(string(r[from:open]))
 	last := []rune(in)[len([]rune(in))-1]
-	if strings.ContainsRune(".,!?…—-~。！？，", last) || len(strings.Fields(in)) > 6 {
+	if strings.ContainsRune(".,!?…—-~。！？，।॥؟۔", last) || len(strings.Fields(in)) > 6 {
 		return true
 	}
 	if before == "" {

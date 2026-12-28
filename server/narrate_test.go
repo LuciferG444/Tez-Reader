@@ -3,6 +3,9 @@ package server
 import (
 	"strings"
 	"testing"
+
+	"tezreader/cast"
+	"tezreader/epub"
 )
 
 func TestNarrate(t *testing.T) {
@@ -27,5 +30,26 @@ func TestNarrate(t *testing.T) {
 	c.call("/api/speech?ch=0&b="+id, nil, &sp)
 	if sp[0][0].W != "Su Yue" || sp[0][0].G != "f" || sp[1][0].W != "Su Yue" || sp[0][1].W != "" {
 		t.Fatalf("%+v", sp)
+	}
+
+	// A translation keeps the voices, and the original can still be read.
+	must(t, c.s.St.SetSpeaker(id, 0, 0, ""))
+	must(t, c.s.St.Revert(id, 0, -1))
+	src, _ := c.s.cast(id, true)
+	src.text[1] = []string{`"Hello there, friend," said Lin Feng. He bowed.`}
+	src.cast = cast.New(src.text)
+	must(t, c.s.St.PutEdits(id, 1, map[int]epub.Edit{0: {Text: "“नमस्ते, मित्र।” लिन फेंग ने कहा।", Src: "ai", At: 1}}))
+	c.call("/api/speech?ch=1&b="+id, nil, &sp)
+	if len(sp[0]) != 2 || !strings.HasPrefix(sp[0][0].T, "नमस्ते") || sp[0][0].W != "Lin Feng" || sp[0][0].G != "m" || sp[0][1].W != "" {
+		t.Fatalf("%+v", sp[0])
+	}
+	c.call("/api/speech?ch=1&orig=1&b="+id, nil, &sp)
+	if !strings.HasPrefix(sp[0][0].T, "Hello") || sp[0][0].W != "Lin Feng" {
+		t.Fatalf("%+v", sp[0])
+	}
+	ps = nil
+	c.call("/api/cast?b="+id, nil, &ps)
+	if len(ps) == 0 || ps[0].Name != "Lin Feng" {
+		t.Fatalf("%+v", ps)
 	}
 }

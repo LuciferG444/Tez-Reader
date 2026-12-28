@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="write.css">
 </head>
 <body data-theme="light">
+<nav id="menu" aria-label="Menu"></nav>
 <section id="library">
   <header class="bar">
     <h1>Tez Reader</h1>
@@ -37,7 +38,7 @@
     <div id="where" class="grow"></div>
     <button id="b-mark" class="quiet" aria-pressed="false" aria-label="Bookmark this place" title="Bookmark this place (B)"><svg width="13" height="17" viewBox="0 0 13 17" aria-hidden="true"><path d="M1.5 1.5h10v13.6l-5-3.9-5 3.9z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></button>
     <button id="b-listen" class="quiet" aria-pressed="false" title="Read aloud, or pause (L)">Listen</button>
-    <button id="b-orig" class="quiet" aria-pressed="false" title="Show the book without edits, translations or word fixes (O)">Original</button>
+    <span id="b-orig"></span>
     <button id="b-search" class="quiet" title="Search this novel (Ctrl+F)">Search</button>
     <button id="b-names" class="quiet" title="Fix names and words (N)">Names</button>
     <button id="b-notes" class="quiet" title="Bookmarks and notes (M)">Notes</button>
@@ -98,5 +99,6 @@
 <script src="names.js"></script>
 <script src="write.js"></script>
 <script src="app.js"></script>
+<script src="menu.js"></script>
 </body>
 </html>
