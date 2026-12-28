@@ -86,7 +86,7 @@ function stars (n, on) {
 function drawShelf () {
   const shelf = $('#shelf')
   if (!shelfList.length) {
-    shelf.replaceChildren(h('div', { className: 'empty' }, h('h2', {}, 'Open your first novel'), h('p', {}, 'Choose an EPUB or ZIP file, or drop one anywhere in this window. Your original file is never changed.'), h('button', { className: 'main', onclick: pick }, 'Open book')))
+    shelf.replaceChildren(h('div', { className: 'empty' }, h('h2', {}, 'Open your first novel'), h('p', {}, 'Choose an EPUB, PDF or ZIP file, or drop one anywhere in this window. Your original file is never changed.'), h('button', { className: 'main', onclick: pick }, 'Open book')))
     return
   }
   const q = shelfQ.trim().toLowerCase()
@@ -113,10 +113,16 @@ function details (id) {
     h('div', { className: 'acts', style: 'margin-top:14px' }, h('button', { className: 'main', onclick: () => $('#dlg').close() }, 'Done'), h('button', { onclick: run(async () => { await api('remove', { b: id }); $('#dlg').close(); await refreshShelf(); toast('Removed from the shelf. Its folder is kept, so opening the novel again brings everything back.') }) }, 'Remove from library')))
   d.focus()
 }
-const pick = run(async () => { const v = await api('pick', {}); if (v) show(v) })
-async function openBook (q) { show(await api('open', q)) }
+// Turning a long PDF into text takes a few seconds, so the page count is shown.
+async function opening (what) {
+  let shown = false; const total = async () => { const o = await api('opening'); if (busy && (o.total < 0 || o.done < o.total)) { shown = true; toast(o.total < 0 ? 'Starting the PDF reader. This takes longest the first time.' : `Reading the PDF: page ${o.done.toLocaleString()} of ${o.total.toLocaleString()}`) } }
+  let busy = true; const t = setInterval(() => total().catch(() => {}), 500)
+  try { return await what } finally { busy = false; clearInterval(t); if (shown) $('#toast').hidden = true }
+}
+const pick = run(async () => { const v = await opening(api('pick', {})); if (v) show(v) })
+async function openBook (q) { show(await opening(api('open', q))) }
 function choose (v) {
-  const base = n => n.split('/').pop().replace(/\.epub$/i, '')
+  const base = n => n.split('/').pop().replace(/\.(epub|pdf)$/i, '')
   const list = h('div')
   const fill = q => list.replaceChildren(...v.choose.filter(n => n.toLowerCase().includes(q)).map(n => h('button', { className: 'hitrow', onclick: run(async () => { $('#dlg').close(); await openBook({ path: v.path + '|' + n }) }) }, base(n))))
   fill('')
@@ -135,6 +141,7 @@ function show (v) {
   $('#library').hidden = true; $('#reader').hidden = false; $('#toc').hidden = true; closePanel()
   load(Math.min(book.progress.ch, book.chapters - 1), { block: book.progress.block })
   if (edited.size) refreshToc()
+  if (v.scan && !book.progress.ch) toast('This PDF holds pictures of its pages, not text. You can read it, but translation, word fixes and the narrator need text.')
 }
 const refreshToc = run(async () => { const id = book.id; const v = await api('toc?b=' + id); if (book?.id !== id) return; toc = v.toc; edited = new Set(v.edited); if (!$('#toc').hidden) drawToc(); header() })
 

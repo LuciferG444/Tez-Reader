@@ -29,6 +29,7 @@ import (
 
 	"tezreader/ai"
 	"tezreader/epub"
+	"tezreader/pdf"
 	"tezreader/rules"
 	"tezreader/store"
 	"tezreader/voice"
@@ -80,6 +81,7 @@ type Server struct {
 // New starts the backend. Settings live in dir. The library is the folder the
 // person chose, or lib.
 func New(dir, lib string, ui fs.FS) (*Server, error) {
+	pdf.CacheDir = filepath.Join(dir, "cache")
 	s := &Server{dir: dir, ui: ui, mux: http.NewServeMux(), open: map[string]*epub.Book{}, text: map[string][][]string{}, Complete: ai.Complete, Voice: voice.NewHost(filepath.Join(dir, "voice"))}
 	if err := store.Load(s.setPath(), &s.set); err != nil {
 		return nil, err
@@ -163,6 +165,15 @@ func (s *Server) keep(b *epub.Book) {
 }
 
 func (s *Server) openPath(p string) (any, error) {
+	if strings.EqualFold(filepath.Ext(p), ".pdf") {
+		if id := s.St.FromPDF(p); id != "" {
+			b, err := s.book(id)
+			if err != nil {
+				return nil, err
+			}
+			return s.opened(b)
+		}
+	}
 	b, err := epub.Open(p)
 	if err != nil {
 		var many *epub.Many
@@ -202,7 +213,7 @@ func (s *Server) opened(b *epub.Book) (any, error) {
 	for i := range toc {
 		toc[i].Title, _ = m.Apply(toc[i].Title)
 	}
-	return map[string]any{"book": e, "toc": toc, "edited": s.St.Edited(b.ID), "marks": s.St.Marks(b.ID)}, nil
+	return map[string]any{"book": e, "toc": toc, "edited": s.St.Edited(b.ID), "marks": s.St.Marks(b.ID), "scan": b.Scan}, nil
 }
 
 func makeCover(b *epub.Book, dst string) {
@@ -517,6 +528,9 @@ func (s *Server) routes() {
 	})
 
 	s.libraryRoutes()
+	s.get("/api/opening", func(*http.Request) (any, error) {
+		return map[string]int64{"done": pdf.Done.Load(), "total": pdf.Total.Load()}, nil
+	})
 	s.get("/api/settings", func(*http.Request) (any, error) { return s.publicSettings(), nil })
 	post(s, "/api/settings", s.saveSettings)
 	s.get("/api/ai/tools", func(*http.Request) (any, error) { return ai.Tools(), nil })

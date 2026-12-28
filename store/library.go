@@ -1,6 +1,8 @@
 package store
 
 import (
+	"crypto/sha1"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -144,6 +146,28 @@ func (s *Store) copyPath(e *Entry) string {
 	return filepath.Join(s.Dir, e.Folder, e.File)
 }
 
+// FromPDF finds the copy made when this PDF was opened before.
+func (s *Store) FromPDF(file string) string {
+	f, err := os.Open(file)
+	if err != nil {
+		return ""
+	}
+	defer f.Close()
+	h := sha1.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return ""
+	}
+	id := hex.EncodeToString(h.Sum(nil))[:16]
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if e := s.lib[id]; e != nil {
+		if p := s.copyPath(e); p != "" && exists(p) {
+			return id
+		}
+	}
+	return ""
+}
+
 // Keep stores a copy of the book in its folder, once.
 func (s *Store) Keep(b *epub.Book) error {
 	s.mu.Lock()
@@ -160,6 +184,12 @@ func (s *Store) Keep(b *epub.Book) error {
 	}
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
+	}
+	if b.Original != nil { // the PDF it was made from stays beside it
+		if err := os.WriteFile(filepath.Join(dir, FileName(b.Title)+".pdf"), b.Original, 0o600); err != nil {
+			return err
+		}
+		b.Original = nil
 	}
 	tmp := filepath.Join(dir, name+".tmp")
 	if err := b.CopyTo(tmp); err != nil {

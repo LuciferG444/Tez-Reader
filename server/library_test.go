@@ -94,3 +94,32 @@ func TestLibraryFromBefore15(t *testing.T) {
 		t.Fatal(s.lost, s.St.Library())
 	}
 }
+
+func TestPDF(t *testing.T) {
+	c, _ := setup(t, 1, 1)
+	d := t.TempDir()
+	p := filepath.Join(d, "x.pdf")
+	data, err := os.ReadFile("../pdf/testdata/novel.pdf")
+	must(t, err)
+	must(t, os.WriteFile(p, data, 0o600))
+	var v struct {
+		Book struct{ ID, Title, Folder string }
+	}
+	must(t, c.call("/api/open", M{"path": p}, &v))
+	c.s.copies.Wait()
+	dir := c.s.St.BookDir(v.Book.ID)
+	for _, n := range []string{"Small Novel.epub", "Small Novel.pdf"} {
+		if _, err := os.Stat(filepath.Join(dir, n)); err != nil {
+			t.Error(err)
+		}
+	}
+	// The second time it comes from the library, with the same identity.
+	if id := c.s.St.FromPDF(p); id != v.Book.ID {
+		t.Fatal(id, v.Book.ID)
+	}
+	c.s.closeBooks()
+	b, err := c.s.book(v.Book.ID)
+	if err != nil || b.ID != v.Book.ID || b.Original != nil || len(b.Spine) != 3 {
+		t.Fatal(err)
+	}
+}
