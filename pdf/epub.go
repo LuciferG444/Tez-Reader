@@ -87,7 +87,7 @@ func split(d *doc, ps []para, st style) []section {
 		clear(start)
 		heads := map[int]string{}
 		for i, p := range ps {
-			if p.heading && chapter.MatchString(p.text()) {
+			if p.heading && Chapter.MatchString(p.text()) {
 				heads[i] = p.text()
 			}
 		}

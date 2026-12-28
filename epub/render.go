@@ -18,6 +18,7 @@ type Edit struct {
 	Text string `json:"t"`
 	Src  string `json:"s"`           // "ai" or "manual"
 	Sig  string `json:"g,omitempty"` // which AI task produced it
+	Tr   bool   `json:"r,omitempty"` // made from a translation
 	At   int64  `json:"a"`           // unix ms; rules before this are already in Text
 }
 
@@ -63,11 +64,20 @@ func ApplyRules(n *html.Node, m *rules.Matcher) int {
 	return len(ms)
 }
 
-// Overlay puts stored edits and word rules into a parsed chapter.
-func Overlay(blocks []*html.Node, edits map[int]Edit, m *rules.Matcher) {
+// Overlay puts stored edits and word rules into a parsed chapter. It returns
+// the paragraphs that a rule emptied.
+func Overlay(blocks []*html.Node, edits map[int]Edit, m *rules.Matcher) (gone []*html.Node) {
 	since := map[int64]*rules.Matcher{}
 	for i, n := range blocks {
 		mm := m
+		if m.Wipes(Text(n)) {
+			// The translation of a removed line goes as well.
+			ApplyRules(n, m)
+			if !hasImage(n) {
+				gone = append(gone, n)
+			}
+			continue
+		}
 		if e, ok := edits[i]; ok {
 			SetInline(n, e.Text)
 			if since[e.At] == nil {
@@ -75,8 +85,20 @@ func Overlay(blocks []*html.Node, edits map[int]Edit, m *rules.Matcher) {
 			}
 			mm = since[e.At]
 		}
-		ApplyRules(n, mm)
+		if ApplyRules(n, mm) > 0 && !hasText(n) && !hasImage(n) {
+			gone = append(gone, n)
+		}
 	}
+	return
+}
+
+func hasImage(n *html.Node) bool {
+	found := false
+	Walk(n, func(x *html.Node) bool {
+		found = found || x.Data == "img" || x.Data == "svg"
+		return !found
+	})
+	return found
 }
 
 var drop = map[string]bool{"script": true, "style": true, "link": true, "meta": true, "iframe": true, "frame": true, "object": true, "embed": true, "form": true, "input": true, "button": true, "textarea": true, "select": true, "audio": true, "video": true, "base": true, "title": true, "template": true, "noscript": true}
@@ -93,7 +115,7 @@ func (b *Book) View(ch int, edits map[int]Edit, m *rules.Matcher) (string, int, 
 		return "", 0, err
 	}
 	blocks := Blocks(doc)
-	Overlay(blocks, edits, m)
+	gone := Overlay(blocks, edits, m)
 	num := make(map[*html.Node]int, len(blocks))
 	for i, n := range blocks {
 		num[n] = i
@@ -134,6 +156,9 @@ func (b *Book) View(ch int, edits map[int]Edit, m *rules.Matcher) (string, int, 
 		}
 	}
 	fix(body)
+	for _, n := range gone {
+		SetAttr(n, "hidden", "")
+	}
 	var out bytes.Buffer
 	for c := body.FirstChild; c != nil; c = c.NextSibling {
 		if err := html.Render(&out, c); err != nil {

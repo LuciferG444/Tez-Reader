@@ -122,7 +122,7 @@ func order(l []line) []line {
 }
 
 var (
-	chapter  = regexp.MustCompile(`(?i)^\s*((chapter|volume|book|part|episode|act)\s+([0-9]+|[ivxlc]+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b.{0,90}|(prologue|epilogue|afterword|foreword|introduction|interlude)\b.{0,60}|第\s*[0-9零〇一二三四五六七八九十百千万两]+\s*[章回节卷話话].{0,60})$`)
+	Chapter  = regexp.MustCompile(`(?i)^\s*((chapter|volume|book|part|episode|act)\s+([0-9]+|[ivxlc]+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b.{0,90}|(prologue|epilogue|afterword|foreword|introduction|interlude)\b.{0,60}|第\s*[0-9零〇一二三四五六七八九十百千万两]+\s*[章回节卷話话].{0,60})$`)
 	leader   = regexp.MustCompile(`(\.{3,}|…|\s{2,}|(\. ){3,})\s*[0-9]+\s*$`)
 	number   = regexp.MustCompile(`(?i)^[\s\-–—|•·]*(page\s+)?([0-9]{1,5}|[ivxlc]{1,7})(\s*(of|/)\s*[0-9]+)?[\s\-–—|•·]*$`)
 	edgeNum  = regexp.MustCompile(`^[0-9]+\s+|\s+[0-9]+$`)
@@ -157,7 +157,7 @@ func dropRunning(d *doc, body float64) {
 		if number.MatchString(l.text) {
 			return key{"#", 0}, true
 		}
-		if chapter.MatchString(l.text) { // "Chapter 5" and "Chapter 6" are not the same line
+		if Chapter.MatchString(l.text) { // "Chapter 5" and "Chapter 6" are not the same line
 			return key{strings.ToLower(l.text), y}, false
 		}
 		return key{strings.ToLower(edgeNum.ReplaceAllString(pageOf.ReplaceAllString(l.text, ""), "")), y}, false
@@ -196,7 +196,7 @@ func dropRunning(d *doc, body float64) {
 			l := p.lines[i]
 			k, num := of(l)
 			big := l.size > 1.15*body
-			if seen[k] >= 3 && !(big && (num || chapter.MatchString(l.text) || seen[k] < len(d.pages)/4)) {
+			if seen[k] >= 3 && !(big && (num || Chapter.MatchString(l.text) || seen[k] < len(d.pages)/4)) {
 				drop[i] = true
 			}
 		}
@@ -339,7 +339,7 @@ func (d *doc) paragraphs() ([]para, style) {
 		col := columns(p, st.size)
 		heads := 0
 		for _, l := range p.lines {
-			if chapter.MatchString(l.text) {
+			if Chapter.MatchString(l.text) {
 				heads++
 			}
 		}
@@ -352,7 +352,7 @@ func (d *doc) paragraphs() ([]para, style) {
 			}
 			c := col(*l)
 			short := len([]rune(l.text)) < 100
-			named := heads < 4 && chapter.MatchString(l.text) && !leader.MatchString(l.text) && !strings.HasSuffix(l.text, ".")
+			named := heads < 4 && Chapter.MatchString(l.text) && !leader.MatchString(l.text) && !strings.HasSuffix(l.text, ".")
 			head := short && (l.size >= 1.18*st.size || named && (bold(*l) || l.size > st.size || l.r < c.r-.1*(c.r-c.l)) || bold(*l) && l.r < c.r-.15*(c.r-c.l) && l.size >= st.size && centered(*l, c))
 			in := l.l > c.l+.6*st.size
 			fresh := prev == nil || len(out) == 0

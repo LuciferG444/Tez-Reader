@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 
@@ -174,6 +175,9 @@ func (s *Server) source(b *epub.Book, r jobReq, ch int) ([]ai.Para, error) {
 		if len(pick) > 0 && !pick[i] {
 			continue
 		}
+		if m.Wipes(t) {
+			continue
+		}
 		mm := m
 		if e, ok := edits[i]; ok {
 			if !r.Redo && (e.Src == "manual" || e.Sig == sig(r.Task)) {
@@ -186,7 +190,7 @@ func (s *Server) source(b *epub.Book, r jobReq, ch int) ([]ai.Para, error) {
 			}
 		}
 		t, _ = mm.Apply(t)
-		if t != "" {
+		if strings.TrimSpace(epub.Plain(t)) != "" {
 			out = append(out, ai.Para{N: i, Text: t})
 		}
 	}

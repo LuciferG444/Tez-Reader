@@ -120,7 +120,7 @@ const narAt = b => { const i = nar.items.findIndex(x => x.b >= b); return i < 0 
 
 const narStart = run(async (c, block, last) => {
   narHush(); const t = ++nar.t
-  nar.on = true; nar.paused = false; nar.stale = false; nar.ch = c; nar.items = []; nar.hold = 0; narBar('Getting ready…')
+  nar.on = true; nar.paused = false; nar.stale = false; nar.ch = c; nar.items = []; nar.hold = 0; nar.want = block || 0; narBar('Getting ready…')
   try {
     const items = await narBuild(c)
     if (t !== nar.t || !items) return
@@ -232,8 +232,9 @@ function narLoaded (i, to) {
   if (i === nar.ch) narMark(); else if (!nar.paused) narStart(i, place().block); else narStop()
 }
 const narRevoice = run(async () => { // new voices take effect at the current paragraph
-  if (!nar.on || !nar.items.length) return
-  const b = (nar.items[nar.idx] || { b: 0 }).b; const was = nar.paused
+  if (!nar.on) return
+  // While a chapter is still being prepared, it starts again from the wanted place.
+  const b = nar.items.length ? (nar.items[nar.idx] || nar.items[nar.items.length - 1]).b : nar.want; const was = nar.paused
   if (!was) return narStart(nar.ch, b)
   narHush(); const items = await narBuild(nar.ch); if (items) { nar.items = items; nar.idx = narAt(b) }; narBar()
 })

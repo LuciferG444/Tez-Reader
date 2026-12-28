@@ -23,9 +23,11 @@ function look () {
 function relook () { if (!book) { look(); sample(); saveUI(); return } const p = place(); look(); layout(); goBlock(p.block); saveUI() }
 
 /* ---------- library ---------- */
-const bookName = b => h('div', { className: 'cover' }, b.cover ? h('img', { src: '/cover/' + b.id, alt: '', onerror (e) { e.target.parentNode.textContent = b.title } }) : b.title)
+const bookName = b => h('div', { className: 'cover' }, b.cover ? h('img', { src: '/cover/' + b.id + coverV, alt: '', onerror (e) { e.target.parentNode.textContent = b.title } }) : b.title)
 const STATUS = [['reading', 'Reading'], ['plan', 'Not started'], ['finished', 'Finished'], ['hold', 'On hold'], ['dropped', 'Dropped']]
 const SORTS = { opened: ['Last opened', (a, b) => b.opened - a.opened], title: ['Title', (a, b) => a.title.localeCompare(b.title, undefined, { numeric: true })], author: ['Author', (a, b) => (a.author || '\uffff').localeCompare(b.author || '\uffff')], progress: ['Progress', (a, b) => b.progress.frac - a.progress.frac], rating: ['Rating', (a, b) => b.rating - a.rating || b.opened - a.opened] }
+const dots3 = () => { const s = icon('M7 2.2a1 1 0 1 0 0 .01M7 7a1 1 0 1 0 0 .01M7 11.8a1 1 0 1 0 0 .01'); return s }
+let coverV = '' // changes with a new cover, so the old picture is not reused
 let shelfList = []; let cols = []; let shelfQ = ''; let shelfView = ['all', '']
 // Without a chosen status, the reading position decides.
 const statusOf = b => b.status || (b.progress.frac >= 0.995 ? 'finished' : b.progress.frac > 0 || b.progress.ch > 0 ? 'reading' : 'plan')
@@ -36,7 +38,7 @@ async function library () {
   await flush()
   narStop()
   await refreshShelf() // first, so the old progress never shows
-  book = null; closePanel(); $('#reader').hidden = true; $('#library').hidden = false; hideSel()
+  book = null; nv = null; closePanel(); $('#reader').hidden = $('#novel').hidden = true; $('#library').hidden = false; hideSel()
 }
 async function refreshShelf () { [shelfList, cols] = await Promise.all([api('library'), api('collections')]); if (shelfView[0] === 'col' && !cols.includes(shelfView[1])) shelfView = ['all', '']; drawViews(); drawTools(); drawShelf() }
 function drawViews () {
@@ -95,10 +97,11 @@ function drawShelf () {
   if (!list.length) { shelf.replaceChildren(h('p', { className: 'none' }, q ? 'No novel here matches your search.' : shelfView[0] === 'col' ? 'This collection is empty. Use Add novels to fill it.' : 'No novels here yet.')); return }
   shelf.replaceChildren(...list.map(b => {
     const st = statusOf(b); const p = pctOf(b)
-    return h('div', { className: 'cell' },
+    return h('div', { className: 'cell', oncontextmenu: e => { e.preventDefault(); popMenu(e.currentTarget.querySelector('.dots3'), novelItems(b.id)) } },
       h('button', { className: 'book', title: b.title, onclick: run(() => openBook({ id: b.id })) }, bookName(b), h('b', {}, b.title), b.author && h('small', { className: 'by' }, b.author),
         h('span', { className: 'bar2' }, h('i', { style: `width:${p}%` })), h('small', {}, st === 'plan' && !p ? plural(b.chapters, 'chapter') : `Chapter ${(b.progress.ch + 1).toLocaleString()} of ${b.chapters.toLocaleString()}, ${p}%`)),
-      h('div', { className: 'meta' }, h('small', { className: 'st ' + st }, STATUS.find(s => s[0] === st)[1]), b.rating > 0 && stars(b.rating), h('button', { className: 'link', onclick: () => details(b.id) }, 'Edit')))
+      h('div', { className: 'meta' }, h('small', { className: 'st ' + st }, STATUS.find(s => s[0] === st)[1]), b.rating > 0 && stars(b.rating), h('button', { className: 'link', onclick: () => details(b.id) }, 'Edit')),
+      h('button', { className: 'dots3', 'aria-label': 'Options for ' + b.title, title: 'Options', 'aria-haspopup': 'menu', onclick: e => popMenu(e.currentTarget, novelItems(b.id)) }, dots3()))
   }))
 }
 function details (id) {
@@ -120,8 +123,8 @@ async function opening (what) {
   let busy = true; const t = setInterval(() => total().catch(() => {}), 500)
   try { return await what } finally { busy = false; clearInterval(t); if (shown) $('#toast').hidden = true }
 }
-const pick = run(async () => { const v = await opening(api('pick', {})); if (v) { await leaveWriter(); show(v) } })
-async function openBook (q) { const v = await opening(api('open', q)); await leaveWriter(); show(v) }
+const pick = run(async () => { const v = await opening(api('pick', {})); if (v) { await leaveWriter(); arrive(v) } })
+async function openBook (q) { const v = await opening(api('open', q)); await leaveWriter(); arrive(v) }
 function choose (v) {
   const base = n => n.split('/').pop().replace(/\.(epub|pdf)$/i, '')
   const list = h('div')
@@ -134,16 +137,17 @@ function choose (v) {
   })
   dialog(false, h('h2', {}, `${v.choose.length} novels in this ZIP`), v.choose.length > 8 && h('div', { className: 'f' }, h('input', { type: 'search', placeholder: 'Find a novel', oninput: e => fill(e.target.value.toLowerCase()) })), h('div', { style: 'max-height:50vh;overflow:auto;margin-bottom:12px' }, list), h('div', { className: 'acts' }, h('button', { onclick: all }, 'Add all to library'), h('button', { onclick: () => $('#dlg').close() }, 'Cancel')))
 }
-function show (v) {
-  if (v.choose) return choose(v)
-  narStop()
-  book = v.book; toc = v.toc; marks = v.marks; edited = new Set(v.edited); cache.clear(); orig = false; sel = []; fixes = v.fixes; shownSrc = ''; voiceLang = ''; artOpen(); drawOrig()
+// show opens the text, where the reader stopped or at a chapter.
+function show (v, to) {
+  narStop(); nv = null; $('#novel').hidden = true
+  book = v.book; names = v; marks = v.marks; edited = new Set(v.edited); cache.clear(); orig = !!to?.orig; toc = orig ? v.raw : v.toc; sel = []; fixes = v.fixes; shownSrc = ''; voiceLang = ''; artOpen(); drawOrig()
   $('#library').hidden = true; $('#reader').hidden = false; $('#toc').hidden = true; closePanel()
-  load(Math.min(book.progress.ch, book.chapters - 1), { block: book.progress.block })
+  if (to?.ch != null) load(to.ch, { frag: to.frag, block: to.block }); else load(Math.min(book.progress.ch, book.chapters - 1), { block: book.progress.block })
   if (edited.size) refreshToc()
   if (v.scan && !book.progress.ch) toast('This PDF holds pictures of its pages, not text. You can read it, but translation, word fixes and the narrator need text.')
 }
-const refreshToc = run(async () => { const id = book.id; const v = await api('toc?b=' + id); if (book?.id !== id) return; toc = v.toc; edited = new Set(v.edited); fixes = v.fixes; drawOrig(); if (!$('#toc').hidden) drawToc(); header() })
+const refreshToc = run(async () => { const id = book.id; const v = await api('toc?b=' + id); if (book?.id !== id) return; names = v; toc = orig ? v.raw : v.toc; edited = new Set(v.edited); fixes = v.fixes; drawOrig(); if (!$('#toc').hidden) drawToc(); header() })
+let names = { toc: [], raw: [] } // chapter names, now and in the file
 
 /* ---------- reading ---------- */
 function fetchCh (i) {
@@ -186,7 +190,7 @@ const step = () => view.clientWidth
 function layout () {
   document.documentElement.style.setProperty('--gap', (paged() ? Math.max(64, Math.round(view.clientWidth * (ui.cols === 1 ? 0.2 : 0.07))) : 0) + 'px')
 }
-const blocks = () => $('#page').querySelectorAll('[data-b]')
+const blocks = () => $('#page').querySelectorAll('[data-b]:not([hidden])')
 function place () {
   const l = blocks(); if (!l.length) return { block: 0, frac: 0 }
   const v = view.getBoundingClientRect()
@@ -216,7 +220,7 @@ function turn (d) {
   else if (d < 0 && view.scrollTop < 4) load(ch - 1, { end: true })
   else view.scrollTop += d * (view.clientHeight - 60)
 }
-let pend = null
+let pend = null; let shownToc = null
 const saveP = wait(() => flush(), 600)
 async function flush () { if (pend) { const p = pend; pend = null; try { await api('progress', p) } catch {} } }
 function moved () {
@@ -226,18 +230,27 @@ function moved () {
   $('#pct').textContent = `${ch + 1} / ${book.chapters}  ·  ${(f * 100).toFixed(1)}%`
   pend = { b: book.id, ch, block: p.block, frac: f }; saveP()
   $('#b-mark').setAttribute('aria-pressed', !!here())
+  const t = current(); if (t !== shownToc) { shownToc = t; header(); markToc() }
 }
 let raf; view.addEventListener('scroll', () => { hideSel(); cancelAnimationFrame(raf); raf = requestAnimationFrame(moved) }, { passive: true })
 let rs; new ResizeObserver(() => { if (!book) return; const b = pend?.block ?? place().block; cancelAnimationFrame(rs); rs = requestAnimationFrame(() => { if (paged()) { layout(); goBlock(b) } }) }).observe(view)
-function current () { let r = null; for (const t of toc) { if (t.ch <= ch) r = t; else break } return r }
-function header () { if (!book) return; const t = current(); $('#where').textContent = book.title + (t ? '  ·  ' + t.title : ''); $('#prev').disabled = ch === 0; $('#next').disabled = ch >= book.chapters - 1 }
+// Several chapters can stand in one file, so the paragraph counts as well.
+function tocAt (c, b) { let r = -1; for (let i = 0; i < toc.length; i++) { if (toc[i].ch < c || toc[i].ch === c && (toc[i].block || 0) <= b) r = i; else if (toc[i].ch > c) break } return r }
+function current () { return toc[tocAt(ch, pend?.block ?? place().block)] }
+// step to the next or previous chapter, which may be in the same file.
+function chapterBy (d) {
+  const i = tocAt(ch, place().block); const t = toc[i + d]
+  if (t && t.ch === ch && (t.block || i >= 0 && toc[i].block)) goBlock(t.block || 0); else if (d < 0 && toc[i]?.block) goTop(); else load(ch + d)
+}
+function header () { if (!book) return; const t = current(); $('#where').textContent = book.title + (t ? '  ·  ' + t.title : ''); const i = tocAt(ch, pend?.block ?? 0); $('#prev').disabled = ch === 0 && i < 1; $('#next').disabled = ch >= book.chapters - 1 && (i < 0 || !toc[i + 1]) }
 
 function drawToc () {
   const box = $('#toc'); const old = box.querySelector('input')?.value || ''
   const list = h('div')
+  const twice = new Set(toc.filter((t, i) => i && toc[i - 1].ch === t.ch).map(t => t.ch)) // files with several chapters
   const fill = q => {
     q = q.toLowerCase()
-    list.replaceChildren(...toc.filter(t => !q || t.title.toLowerCase().includes(q)).map(t => { const r = h('button', { className: 'row' + (edited.has(t.ch) ? ' ed' : ''), title: t.title, onclick: () => load(t.ch, { frag: t.frag }) }, t.title); r.style.paddingLeft = 14 + t.level * 14 + 'px'; r.dataset.c = t.ch; return r }))
+    list.replaceChildren(...toc.filter(t => !q || t.title.toLowerCase().includes(q)).map(t => { const r = h('button', { className: 'row' + (edited.has(t.ch) && !twice.has(t.ch) ? ' ed' : ''), title: t.title, onclick: () => t.ch === ch && t.block ? goBlock(t.block) : load(t.ch, { frag: t.frag, block: t.block }) }, t.title); r.style.paddingLeft = 14 + t.level * 14 + 'px'; r.dataset.c = t.ch + ':' + (t.block || 0); return r }))
     markToc()
   }
   box.replaceChildren(h('input', { type: 'text', placeholder: 'Find a chapter', value: old, oninput: e => fill(e.target.value) }), list)
@@ -246,7 +259,7 @@ function drawToc () {
 function markToc () {
   if ($('#toc').hidden) return
   $('#toc .row.on')?.classList.remove('on')
-  const c = current(); const e = c && $(`#toc .row[data-c="${c.ch}"]`)
+  const c = current(); const e = c && $(`#toc .row[data-c="${c.ch}:${c.block || 0}"]`)
   if (e) { e.classList.add('on'); e.scrollIntoView({ block: 'nearest' }) }
 }
 function toggleToc () { const p = place().block; const t = $('#toc'); t.hidden = !t.hidden; if (!t.hidden) { drawToc(); $('#toc .row.on')?.scrollIntoView({ block: 'center' }) } layout(); goBlock(p) }
@@ -284,7 +297,7 @@ document.addEventListener('mouseup', e => {
     if (!s || !s.text) return hideSel()
     const short = s.text.length <= 80 && !s.text.includes('\n')
     const go = (mode) => () => { sel = s.blocks; hideSel(); if (mode) { ui.task = mode; saveUI() } aiScope = 'sel'; openPanel('ai') }
-    t.replaceChildren(...[short && h('button', { onclick: () => { hideSel(); fixWord({ find: s.text }) } }, 'Fix word'), h('button', { onclick: () => { hideSel(); startEdit(s.blocks[0]) } }, 'Edit'), h('button', { onclick: () => { hideSel(); editNote({ ch, ...s.at, quote: s.text.replace(/\s+/g, ' ') }) } }, 'Note'), h('button', { title: 'Read aloud from here', onclick: () => { hideSel(); narStart(ch, s.blocks[0]) } }, 'Listen'), ui.cast && h('button', { title: 'Choose who says this line', onclick: () => { hideSel(); speakerOf(s.blocks) } }, 'Speaker'), h('button', { onclick: go('translate') }, 'Translate'), h('button', { title: 'Make a picture of this scene', onclick: () => { hideSel(); artScene(s.blocks) } }, 'Picture'), h('button', { onclick: go('fix') }, 'Improve with AI'), edited.has(ch) && h('button', { onclick: run(async () => { hideSel(); for (const b of s.blocks) await api('revert', { b: book.id, ch, block: b }); changed([ch]); await reload(); refreshToc() }) }, 'Undo changes')].filter(Boolean))
+    t.replaceChildren(...[short && h('button', { onclick: () => { hideSel(); fixWord({ find: s.text }) } }, 'Fix word'), h('button', { onclick: () => { hideSel(); startEdit(s.blocks[0]) } }, 'Edit'), h('button', { title: 'Take these words out everywhere, such as a line that a website added', onclick: () => { hideSel(); const p = $(`#page [data-b="${s.blocks[0]}"]`).textContent.trim().length; cutBox({ find: s.text.replace(/\n+/g, '\n'), line: s.text.length >= p * 0.8 }) } }, 'Remove'), h('button', { onclick: () => { hideSel(); editNote({ ch, ...s.at, quote: s.text.replace(/\s+/g, ' ') }) } }, 'Note'), h('button', { title: 'Read aloud from here', onclick: () => { hideSel(); narStart(ch, s.blocks[0]) } }, 'Listen'), ui.cast && h('button', { title: 'Choose who says this line', onclick: () => { hideSel(); speakerOf(s.blocks) } }, 'Speaker'), h('button', { onclick: go('translate') }, 'Translate'), h('button', { title: 'Make a picture of this scene', onclick: () => { hideSel(); artScene(s.blocks) } }, 'Picture'), h('button', { onclick: go('fix') }, 'Improve with AI'), edited.has(ch) && h('button', { onclick: run(async () => { hideSel(); for (const b of s.blocks) await api('revert', { b: book.id, ch, block: b }); changed([ch]); await reload(); refreshToc() }) }, 'Undo changes')].filter(Boolean))
     t.hidden = false
     t.style.left = Math.max(8, Math.min(innerWidth - t.offsetWidth - 8, s.rect.left + s.rect.width / 2 - t.offsetWidth / 2)) + 'px'
     t.style.top = (s.rect.top > 100 ? s.rect.top - t.offsetHeight - 8 : Math.min(innerHeight - 60, s.rect.bottom + 8)) + 'px'
@@ -394,16 +407,16 @@ async function pSearch () {
   const go = wait(run(async q => {
     lastQ = q; const my = ++n; if (!q.trim()) return list.replaceChildren()
     const v = await api(`search?b=${book.id}&q=${encodeURIComponent(q)}`); if (my !== n) return
-    list.replaceChildren(h('p', { className: 'note' }, v.total ? plural(v.total, 'match').replace('matchs', 'matches') + (v.total > v.hits.length ? `, first ${v.hits.length} shown` : '') : 'Nothing found.'), ...v.hits.map(x => h('button', { className: 'hitrow', onclick: () => load(x.ch, { block: x.block, mark: true }) }, h('small', {}, titleOf(x.ch)), '…' + x.pre, h('mark', {}, x.hit), x.post)))
+    list.replaceChildren(h('p', { className: 'note' }, v.total ? plural(v.total, 'match').replace('matchs', 'matches') + (v.total > v.hits.length ? `, first ${v.hits.length} shown` : '') : 'Nothing found.'), ...v.hits.map(x => h('button', { className: 'hitrow', onclick: () => load(x.ch, { block: x.block, mark: true }) }, h('small', {}, titleOf(x.ch, x.block)), '…' + x.pre, h('mark', {}, x.hit), x.post)))
   }), 200)
   const i = h('input', { type: 'search', value: lastQ, placeholder: 'Word or phrase', oninput: e => go(e.target.value) })
   setTimeout(() => { i.focus(); i.select() }, 0); if (lastQ) go(lastQ)
   return ['Search', h('div', { className: 'f' }, i), list]
 }
-const titleOf = c => { let r = ''; for (const t of toc) { if (t.ch > c) break; r = t.title } return r || 'Section ' + (c + 1) }
+const titleOf = (c, b = 0) => toc[tocAt(c, b)]?.title || 'Section ' + (c + 1)
 
-const ruleItem = (r, b) => h('div', { className: 'item' + (r.off ? ' off' : '') }, h('div', { className: 'top' }, h('span', { className: 't' }, r.find + ' → ' + (r.replace || '(removed)')), h('small', {}, r.global ? 'All novels' : 'This novel')), h('div', { className: 'acts' },
-  h('button', { className: 'link', onclick: () => fixWord(r) }, 'Edit'),
+const ruleItem = (r, b) => h('div', { className: 'item' + (r.off ? ' off' : '') }, h('div', { className: 'top' }, h('span', { className: 't' }, r.cut ? 'Removed: “' + r.find + '”' : r.find + ' → ' + (r.replace || '(removed)')), h('small', {}, r.global ? 'All novels' : 'This novel')), h('div', { className: 'acts' },
+  h('button', { className: 'link', onclick: () => r.cut ? cutBox(r) : fixWord(r) }, 'Edit'),
   h('button', { className: 'link', onclick: run(async () => { await api('rules', { b, rule: { ...r, off: !r.off } }); await rulesChanged() }) }, r.off ? 'Turn on' : 'Turn off'),
   h('button', { className: 'link', onclick: run(async () => { await api('rules/delete', { b, id: r.id }); await rulesChanged() }) }, 'Delete')))
 async function pNames () {
@@ -419,7 +432,7 @@ async function pNames () {
       ai.length && h('h3', {}, 'Names the AI is using'), ai.length && h('p', { className: 'note' }, 'Collected during translation so each name stays the same in every chapter. Change one here and finished chapters follow.'),
       ...ai.slice(0, 500).map(([s, d]) => h('div', { className: 'item' }, h('small', {}, s), h('input', { type: 'text', value: d, 'aria-label': 'Translation of ' + s, onchange: run(async e => { await api('names', { b: book.id, src: s, dst: e.target.value }); await rulesChanged() }) })))].filter(Boolean))
   }, e => found.replaceChildren(h('p', { className: 'err' }, e.message)))
-  return ['Names and words', h('div', { className: 'acts' }, h('button', { className: 'main', onclick: () => fixWord({}) }, 'Fix a word or name')), rules.length ? h('div', {}, rules.map(r => ruleItem(r, book.id))) : h('p', { className: 'note' }, 'No fixes yet. You can also select a word while reading and choose Fix word.'), h('h3', {}, 'Names in this novel'), found]
+  return ['Names and words', h('div', { className: 'acts' }, h('button', { className: 'main', onclick: () => fixWord({}) }, 'Fix a word or name'), h('button', { onclick: () => cutBox({}) }, 'Remove watermarks')), rules.length ? h('div', {}, rules.map(r => ruleItem(r, book.id))) : h('p', { className: 'note' }, 'No fixes yet. You can also select a word while reading and choose Fix word.'), h('h3', {}, 'Names in this novel'), found]
 }
 
 /* ---------- bookmarks and notes ---------- */
@@ -478,7 +491,7 @@ function editNote (m) {
 async function pNotes () {
   const b = (await api('library')).find(x => x.id === book.id) || {}
   const set = o => run(() => api('book', { b: book.id, ...o }))()
-  const item = m => h('div', { className: 'item' }, h('button', { className: 'hitrow', style: 'border:0;padding:0', onclick: () => load(m.ch, { block: m.block, mark: true }) }, h('small', {}, titleOf(m.ch)), m.note ? h('span', {}, m.note) : (m.quote || 'Bookmark'), m.note && m.quote && h('small', {}, m.quote.slice(0, 120))), h('div', { className: 'acts', style: 'margin:5px 0 0' }, h('button', { className: 'link', onclick: () => editNote(m) }, m.note ? 'Edit' : 'Add a note'), h('button', { className: 'link', onclick: run(async () => setMarks(await api('marks/delete', { b: book.id, id: m.id }))) }, 'Delete')))
+  const item = m => h('div', { className: 'item' }, h('button', { className: 'hitrow', style: 'border:0;padding:0', onclick: () => load(m.ch, { block: m.block, mark: true }) }, h('small', {}, titleOf(m.ch, m.block)), m.note ? h('span', {}, m.note) : (m.quote || 'Bookmark'), m.note && m.quote && h('small', {}, m.quote.slice(0, 120))), h('div', { className: 'acts', style: 'margin:5px 0 0' }, h('button', { className: 'link', onclick: () => editNote(m) }, m.note ? 'Edit' : 'Add a note'), h('button', { className: 'link', onclick: run(async () => setMarks(await api('marks/delete', { b: book.id, id: m.id }))) }, 'Delete')))
   const notes = marks.filter(m => m.note); const bms = marks.filter(m => !m.note)
   return ['Bookmarks and notes', h('div', { className: 'acts' }, h('button', { className: 'main', onclick: () => toggleMark() }, here() ? 'Remove bookmark here' : 'Bookmark this place'), h('button', { onclick: () => editNote({ ch, block: -1, quote: '' }) }, 'Note for this chapter')),
     h('h3', {}, 'Bookmarks'), bms.length ? h('div', {}, bms.map(item)) : h('p', { className: 'note' }, 'None yet. Press B while reading to add one.'),
@@ -510,7 +523,8 @@ async function pAI () {
   if (aiScope !== 'sel') out.push(check('Redo parts that are already done', redo, v => { redo = v }))
   if (manual) { out.push(manualBox()); return out }
   out.push(h('div', { className: 'acts' }, h('button', { className: 'main', disabled: !cur, onclick: run(async () => { await api('job', aiReq()); redo = false; seen = 0; poll() }) }, 'Start')))
-  if (edited.has(ch)) out.push(h('div', { className: 'acts' }, h('button', { onclick: run(async () => { await api('revert', { b: book.id, ch, block: -1 }); changed([ch]); await reload(); await refreshToc(); drawPanel(); toast('This chapter is back to the original text.') }) }, 'Undo all changes in this chapter')))
+  if (edited.has(ch)) out.push(h('div', { className: 'acts' }, h('button', { onclick: run(async () => { await api('revert', { b: book.id, ch, block: -1 }); changed([ch]); await reload(); await refreshToc(); drawPanel(); toast('This chapter is back to the original text.') }) }, 'Undo all changes in this chapter'), h('button', { onclick: () => dropBox(book.id) }, 'Remove translation…')))
+  else if (edited.size) out.push(h('div', { className: 'acts' }, h('button', { onclick: () => dropBox(book.id) }, 'Remove translation…')))
   return out
 }
 function manualBox () {
@@ -576,7 +590,7 @@ const libNames = run(async () => {
   const rules = await api('rules?b=')
   dialog(true, h('h2', {}, 'Names and words'), h('p', { className: 'note' }, 'These fixes apply to all novels. To fix a word in one novel only, open that novel and use Names there.'),
     rules.length ? h('div', {}, rules.map(r => ruleItem(r, ''))) : h('p', { className: 'note' }, 'No fixes yet.'),
-    h('div', { className: 'acts', style: 'margin-top:14px' }, h('button', { onclick: () => fixWord({}) }, 'Fix a word or name'), h('button', { className: 'main', onclick: () => $('#dlg').close() }, 'Done')))
+    h('div', { className: 'acts', style: 'margin-top:14px' }, h('button', { onclick: () => fixWord({}) }, 'Fix a word or name'), h('button', { onclick: () => cutBox({}) }, 'Remove a line'), h('button', { className: 'main', onclick: () => $('#dlg').close() }, 'Done')))
 })
 const libLook = run(async () => {
   libAgain = libLook
@@ -586,7 +600,7 @@ const libLook = run(async () => {
 })
 // The library has no open page, so its Appearance dialog shows a sample line.
 function sample () { const e = $('#sample'); if (e) { e.style.background = shown('paper'); e.style.color = shown('ink') } }
-const exportBook = run(async () => { toast('Saving…'); const v = await api('export', { b: book.id }); toast(v ? 'Saved to ' + v.path : 'Not saved.') })
+const exportBook = run(async (id = book.id) => { toast('Saving…'); const v = await api('export', { b: id }); toast(v ? 'Saved to ' + v.path : 'Not saved.') })
 
 /* ---------- wiring ---------- */
 $('#lib-open').onclick = pick; $('#lib-write').onclick = enterWriter; $('#lib-names').onclick = libNames; $('#lib-ai').onclick = () => aiSetup(); $('#lib-look').onclick = libLook; $('#lib-voice').onclick = libVoice; $('#b-listen').onclick = narToggle
@@ -603,9 +617,11 @@ function origSwitch () {
 function drawOrig () { $('#b-orig').replaceChildren(origSwitch() || ''); if (nar.on) narBar() }
 const toggleOrig = run(async () => {
   if (!orig && !hasChanges()) return toast('This novel has no translations or edits yet, so this is the original.')
-  orig = !orig; drawOrig(); await reload(); if (panel === 'voice') drawPanel(); narRevoice() // the narrator goes on with the same paragraph
+  if (nar.on && !nar.paused) narHush() // not a word more of the other text
+  orig = !orig; toc = orig ? names.raw : names.toc; if (!$('#toc').hidden) drawToc(); drawOrig(); await reload(); if (panel === 'voice') drawPanel(); narRevoice() // the narrator goes on with the same paragraph
 })
-$('#prev').onclick = () => load(ch - 1); $('#next').onclick = () => load(ch + 1)
+$('#prev').onclick = () => chapterBy(-1); $('#next').onclick = () => chapterBy(1)
+$('#where').onclick = toNovel; $('#n-lib').onclick = run(library); $('#n-look').onclick = libLook; $('#n-more').onclick = e => popMenu(e.currentTarget, novelItems(nv.book.id))
 $('#track').onclick = e => { const r = e.currentTarget.getBoundingClientRect(); load(Math.min(book.chapters - 1, Math.floor((e.clientX - r.left) / r.width * book.chapters))) }
 view.addEventListener('wheel', () => { nar.hold = Date.now() + 8000 }, { passive: true })
 view.addEventListener('wheel', e => { if (paged() && !e.ctrlKey && Math.abs(e.deltaY) > 20 && !view.t) { view.t = setTimeout(() => { view.t = 0 }, 160); turn(e.deltaY > 0 ? 1 : -1) } }, { passive: true })
@@ -630,17 +646,21 @@ document.addEventListener('keydown', e => {
   if (e.ctrlKey && e.key.toLowerCase() === 'o') { e.preventDefault(); pick(); return }
   if (e.key === 'F11') { e.preventDefault(); fullscreen(); return }
   if (inWriter) { wKeys(e); return }
+  if (nv && !$('#dlg').open && !e.ctrlKey && !e.altKey) {
+    if (e.key === 'Escape') { e.preventDefault(); if (e.target.matches('input')) e.target.blur(); else run(library)() } else if (e.key === 'Enter' && e.target === document.body) { e.preventDefault(); $('#n-go').click() }
+    return
+  }
   if (!book || $('#dlg').open) return
   if (editing) { if (e.key === 'Escape') stopEdit(false); else if (e.key === 'Enter' && e.ctrlKey) { e.preventDefault(); stopEdit(true) } return }
   if (e.ctrlKey) {
-    const f = { f: () => { if (panel !== 'search') openPanel('search'); else $('#panel input').focus() }, '=': () => zoom(1), '+': () => zoom(1), '-': () => zoom(-1), arrowright: () => load(ch + 1), arrowleft: () => load(ch - 1) }[e.key.toLowerCase()]
+    const f = { f: () => { if (panel !== 'search') openPanel('search'); else $('#panel input').focus() }, '=': () => zoom(1), '+': () => zoom(1), '-': () => zoom(-1), arrowright: () => chapterBy(1), arrowleft: () => chapterBy(-1) }[e.key.toLowerCase()]
     if (f && !(e.target.matches('input,textarea') && e.key.startsWith('Arrow'))) { e.preventDefault(); f() }
     return
   }
   if (e.target.matches('input,textarea,select')) { if (e.key === 'Escape') e.target.blur(); return }
   if (e.altKey || e.metaKey || (e.target.matches('button') && (e.key === ' ' || e.key === 'Enter'))) return
   if (e.repeat && (paged() ? view.scrollLeft + view.clientWidth >= view.scrollWidth - 4 || view.scrollLeft < 4 : view.scrollTop + view.clientHeight >= view.scrollHeight - 4 || view.scrollTop < 4) && Date.now() - loadedAt < 700) { e.preventDefault(); return }
-  const f = { ArrowRight: () => turn(1), ArrowLeft: () => turn(-1), PageDown: () => turn(1), PageUp: () => turn(-1), ' ': () => turn(e.shiftKey ? -1 : 1), Home: goTop, End: goEnd, ArrowDown: () => paged() ? turn(1) : (view.scrollTop += 60), ArrowUp: () => paged() ? turn(-1) : (view.scrollTop -= 60), Escape: () => panel ? openPanel(panel) : !$('#toc').hidden ? toggleToc() : run(library)(), c: toggleToc, o: toggleOrig, n: () => openPanel('names'), l: narToggle, s: () => narSkip(1), w: () => narSkip(-1), m: () => openPanel('notes'), b: toggleMark, a: () => openPanel('ai'), i: () => openPanel('art') }[e.key.length === 1 ? e.key.toLowerCase() : e.key]
+  const f = { ArrowRight: () => turn(1), ArrowLeft: () => turn(-1), PageDown: () => turn(1), PageUp: () => turn(-1), ' ': () => turn(e.shiftKey ? -1 : 1), Home: goTop, End: goEnd, ArrowDown: () => paged() ? turn(1) : (view.scrollTop += 60), ArrowUp: () => paged() ? turn(-1) : (view.scrollTop -= 60), Escape: () => panel ? openPanel(panel) : !$('#toc').hidden ? toggleToc() : run(library)(), c: toggleToc, o: toggleOrig, n: () => openPanel('names'), l: narToggle, s: () => narSkip(1), w: () => narSkip(-1), m: () => openPanel('notes'), b: toggleMark, a: () => openPanel('ai'), i: () => openPanel('art'), h: toNovel }[e.key.length === 1 ? e.key.toLowerCase() : e.key]
   if (f) { e.preventDefault(); f() }
 })
 addEventListener('beforeunload', () => { if (pend) navigator.sendBeacon('/api/progress', JSON.stringify(pend)) })
@@ -652,7 +672,7 @@ run(async () => {
   Object.assign(ui, s.ui || {}); look()
   window.runtime?.EventsOn('open', openPath); drawWin()
   if (start) await openPath(start)
-  if (!book) await (ui.room === 'writer' ? enterWriter() : library())
-  if ((await api('folder')).lost && !book) await folderBox()
+  if (!book && !nv) await (ui.room === 'writer' ? enterWriter() : library())
+  if ((await api('folder')).lost && !book && !nv) await folderBox()
   poll(); artPoll()
 })()

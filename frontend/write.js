@@ -260,7 +260,7 @@ function wFocus (on) { $('#writer').classList.toggle('focus', on); $('#w-leave')
 // The paragraph being written stays dark and near the middle of the screen.
 function follow () {
   const b = atCaret(); if (!b) return
-  if (CSS.highlights) { const r = document.createRange(); r.selectNodeContents(b); CSS.highlights.set('wcur', new Highlight(r)) }
+  if (CSS.highlights) CSS.highlights.set('wcur', new Highlight(...wordRanges(b)))
   const s = getSelection(); if (!s.isCollapsed) return
   const q = s.getRangeAt(0).getBoundingClientRect(); const y = q.height ? q.top : b.getBoundingClientRect().top; const v = $('#w-scroll').getBoundingClientRect(); $('#w-scroll').scrollTop += y - (v.top + v.height * 0.42)
 }
@@ -348,7 +348,9 @@ function diff (a, b) {
   end(); return out
 }
 const targets = () => { const m = new Map(); for (const b of wBlocks()) { const t = plainOf(b); if (t && !m.has(t)) m.set(t, b) } return m }
-function wMarks () { if (!CSS.highlights) return; if (!wRev.list.length) { CSS.highlights.delete('wsug'); return } const m = targets(); CSS.highlights.set('wsug', new Highlight(...wRev.list.map(s => m.get(s.old)).filter(Boolean).map(b => { const r = document.createRange(); r.selectNodeContents(b); return r }))) }
+// Only the words are highlighted, or the color would cover footnote numbers.
+function wordRanges (b) { const l = []; const w = document.createTreeWalker(b, NodeFilter.SHOW_TEXT); for (let n = w.nextNode(); n; n = w.nextNode()) { const r = document.createRange(); r.selectNodeContents(n); l.push(r) } return l }
+function wMarks () { if (!CSS.highlights) return; if (!wRev.list.length) { CSS.highlights.delete('wsug'); return } const m = targets(); CSS.highlights.set('wsug', new Highlight(...wRev.list.map(s => m.get(s.old)).filter(Boolean).flatMap(wordRanges))) }
 const wMarksSoon = wait(() => { if (W) { wMarks(); if (wPanel === 'ai' && wRev.list.length) refreshSug() } }, 700)
 function refreshSug () { const m = targets(); for (const e of document.querySelectorAll('#w-panel .sug')) { const gone = !m.has(e.dataset.old); e.classList.toggle('gone', gone); e.querySelector('.yes').disabled = gone; e.querySelector('.why').hidden = !gone } }
 const decide = async (l, yes) => {
