@@ -224,7 +224,7 @@ func (s *Store) Uncopied() []Entry {
 // IsLibrary reports whether a folder already holds a library.
 func IsLibrary(dir string) bool { return exists(filepath.Join(dir, "library.json")) }
 
-// Migrate fills a new library folder from the hidden folder used before 1.5.
+// Migrate fills a new library folder from the older hidden folder.
 // The old files stay where they are. library.json is written last, so an
 // interrupted move simply starts again.
 func Migrate(old, root string) error {

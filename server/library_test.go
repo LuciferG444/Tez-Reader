@@ -19,7 +19,7 @@ func must(t *testing.T, err error) {
 	}
 }
 
-// Data written by version 1.4 has to arrive complete in the library folder.
+// Data from the older hidden folder has to arrive complete in the library folder.
 func TestLibraryFromBefore15(t *testing.T) {
 	d := t.TempDir()
 	src := filepath.Join(d, "n.epub")
