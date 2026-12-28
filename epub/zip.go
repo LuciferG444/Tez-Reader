@@ -16,6 +16,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"tezreader/pdf"
 )
 
 // InZip separates a zip file from a book inside it: "C:\a.zip|dir/b.epub".
@@ -52,6 +54,19 @@ func Open(file string) (*Book, error) {
 	if err != nil {
 		return nil, err
 	}
+	var head [5]byte
+	if n, _ := f.ReadAt(head[:], 0); inner == "" && (string(head[:n]) == "%PDF-" || strings.EqualFold(path.Ext(outer), ".pdf")) {
+		defer f.Close()
+		data, err := io.ReadAll(io.LimitReader(f, maxBook))
+		if err != nil {
+			return nil, err
+		}
+		b, err := fromPDF(data, outer)
+		if b != nil {
+			b.Path = file
+		}
+		return b, err
+	}
 	b, name, err := openZip(f, outer, inner)
 	if err != nil {
 		f.Close()
@@ -73,6 +88,20 @@ func Open(file string) (*Book, error) {
 	return b, nil
 }
 
+// fromPDF makes a book from a PDF, so everything works as for an EPUB.
+func fromPDF(data []byte, name string) (*Book, error) {
+	name = path.Base(strings.ReplaceAll(name, "\\", "/"))
+	e, err := pdf.Convert(data, strings.TrimSuffix(name, path.Ext(name)))
+	if err != nil {
+		return nil, err
+	}
+	b, err := read(bytes.NewReader(e), int64(len(e)), io.NopCloser(nil))
+	if b != nil {
+		b.Original = data
+	}
+	return b, err
+}
+
 func openZip(f *os.File, outer, inner string) (*Book, string, error) {
 	st, err := f.Stat()
 	if err != nil {
@@ -92,7 +121,7 @@ func openZip(f *os.File, outer, inner string) (*Book, string, error) {
 		switch ext := strings.ToLower(path.Ext(n)); {
 		case strings.HasSuffix(n, "META-INF/container.xml") || ext == ".opf":
 			isBook = true
-		case ext == ".epub":
+		case ext == ".epub" || ext == ".pdf":
 			books = append(books, z)
 		case ext == ".txt" || ext == ".html" || ext == ".htm" || ext == ".xhtml":
 			loose = append(loose, z)
@@ -119,6 +148,10 @@ func openZip(f *os.File, outer, inner string) (*Book, string, error) {
 			if err != nil {
 				return nil, "", fmt.Errorf("%s could not be unpacked: %w", n, err)
 			}
+			if strings.EqualFold(path.Ext(n), ".pdf") {
+				b, err := fromPDF(data, n)
+				return b, n, err
+			}
 			b, err := read(bytes.NewReader(data), int64(len(data)), io.NopCloser(nil))
 			return b, n, err
 		}
@@ -131,7 +164,7 @@ func openZip(f *os.File, outer, inner string) (*Book, string, error) {
 		return b, "", err
 	}
 	if len(loose) == 0 {
-		return nil, "", errors.New("no novel was found in this ZIP. It should hold EPUB files, or chapters as text or HTML files")
+		return nil, "", errors.New("no novel was found in this ZIP. It should hold EPUB or PDF files, or chapters as text or HTML files")
 	}
 	data, err := pack(zr, loose)
 	if err != nil {
