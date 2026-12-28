@@ -165,6 +165,10 @@ Settings and voices are kept in `%APPDATA%\TezReader`.
 - [LuciferG444](https://github.com/LuciferG444), creator and owner
 - [Claude](https://github.com/claude), AI coding assistant by Anthropic
 
+## Contact
+
+Questions, problems or ideas: [luciferg.dev@gmail.com](mailto:luciferg.dev@gmail.com)
+
 ## Licence and credits
 
 Tez Reader is released under the [MIT licence](LICENSE). The libraries it uses keep their own licences, listed in [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt). The main ones:
