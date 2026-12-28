@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width">
+<title>Tez Reader</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body data-theme="light">
+<section id="library">
+  <header class="bar">
+    <h1>Tez Reader</h1>
+    <span class="grow"></span>
+    <button id="lib-names" class="quiet" title="Word and name fixes for all novels">Names</button>
+    <button id="lib-voice" class="quiet" title="Voices for reading aloud">Voices</button>
+    <button id="lib-ai" class="quiet" title="Set up AI tools for translation and editing">AI</button>
+    <button id="lib-look" class="quiet" title="Theme, colors, text size and font">Aa</button>
+    <button id="lib-open" class="main">Open book</button>
+    <span class="win"></span>
+  </header>
+  <div id="lib">
+    <nav id="views" aria-label="Library"></nav>
+    <main>
+      <div id="tools"></div>
+      <div id="shelf"></div>
+    </main>
+  </div>
+</section>
+
+<section id="reader" hidden>
+  <header class="bar">
+    <button id="b-lib" class="quiet" title="Back to library (Esc)">‹ Library</button>
+    <button id="b-toc" class="quiet" title="Chapters (C)">Chapters</button>
+    <div id="where" class="grow"></div>
+    <button id="b-mark" class="quiet" aria-pressed="false" aria-label="Bookmark this place" title="Bookmark this place (B)"><svg width="13" height="17" viewBox="0 0 13 17" aria-hidden="true"><path d="M1.5 1.5h10v13.6l-5-3.9-5 3.9z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></button>
+    <button id="b-listen" class="quiet" aria-pressed="false" title="Read aloud, or pause (L)">Listen</button>
+    <button id="b-orig" class="quiet" aria-pressed="false" title="Show the book without edits, translations or word fixes (O)">Original</button>
+    <button id="b-search" class="quiet" title="Search this novel (Ctrl+F)">Search</button>
+    <button id="b-names" class="quiet" title="Fix names and words (N)">Names</button>
+    <button id="b-notes" class="quiet" title="Bookmarks and notes (M)">Notes</button>
+    <button id="b-ai" class="quiet" title="Translate or edit with AI (A)">AI</button>
+    <button id="b-look" class="quiet" title="Text size, font and theme">Aa</button>
+    <span class="win"></span>
+  </header>
+  <div id="stage">
+    <nav id="toc" class="side left" hidden aria-label="Chapters"></nav>
+    <div id="view" tabindex="-1"><article id="page"></article></div>
+    <aside id="panel" class="side right" hidden></aside>
+  </div>
+  <div id="player" role="region" aria-label="Narrator" hidden></div>
+  <footer id="foot">
+    <button id="prev" class="quiet" title="Previous chapter (Ctrl+←)">‹ Previous</button>
+    <div id="track" title="Position in the novel"><i></i></div>
+    <span id="pct"></span>
+    <button id="next" class="quiet" title="Next chapter (Ctrl+→)">Next ›</button>
+  </footer>
+</section>
+
+<div id="seltools" hidden></div>
+<div id="job" hidden></div>
+<div id="toast" role="status" hidden></div>
+<dialog id="dlg"></dialog>
+<script src="util.js"></script>
+<script src="narrate.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
