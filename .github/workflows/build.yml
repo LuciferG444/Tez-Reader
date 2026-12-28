@@ -110,11 +110,6 @@ jobs:
           plutil -lint "build/bin/Tez Reader.app/Contents/Info.plist"
           lipo -archs "build/bin/Tez Reader.app/Contents/MacOS/TezReader"
           build/try.sh "build/bin/Tez Reader.app"
-      - name: Show
-        if: always()
-        run: |
-          say -v '?' | grep -E 'en_|hi_IN' | cut -c1-60
-          sips -Z 1100 -s format jpeg -s formatOptions 45 build/shots/mac.png --out /tmp/m.jpg >/dev/null; echo "IMG $(base64 -i /tmp/m.jpg | tr -d '\n')"
       - run: go test ./...
       - name: Read aloud with the real voices
         run: go test ./voice -run TestSpeak -v

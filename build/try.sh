@@ -13,7 +13,8 @@ if [ "$(uname)" = Darwin ]; then
   open -a "$PWD/$1" "$book"
   until_ok opened; sleep 4
   screencapture -x "$shots/mac.png" || true
-  osascript -e 'tell application "Tez Reader" to quit'
+  # Wails answers "canceled" to this and then quits by itself.
+  osascript -e 'tell application "Tez Reader" to quit' || true
 else
   name="^$1"
   "$1" "$book" & until_ok opened; sleep 4

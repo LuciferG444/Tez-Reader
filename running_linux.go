@@ -6,8 +6,6 @@ import (
 	"github.com/godbus/dbus/v5"
 )
 
-const saveFirst = true
-
 // running reports whether another Tez Reader is open. The name is the one that
 // Wails takes for SingleInstanceLock.
 func running() bool {

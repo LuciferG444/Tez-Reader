@@ -6,10 +6,6 @@ import (
 	"syscall"
 )
 
-// Holding up a quit would also stop the person from logging out or shutting
-// down. The page saves sooner on a Mac instead.
-const saveFirst = false
-
 // running reports whether another Tez Reader is open. The file is the one that
 // Wails locks for SingleInstanceLock.
 func running() bool {

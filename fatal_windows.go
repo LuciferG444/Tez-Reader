@@ -8,7 +8,7 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-const windowsApp, saveFirst = true, false
+const windowsApp = true
 
 // fatal shows a message box: a windowed app has no console to print to.
 func fatal(err error) {

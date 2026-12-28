@@ -154,7 +154,7 @@ func main() {
 			}
 			// WebKit drops what a page sends while it closes, so the page saves
 			// first and then quits. It gets two seconds.
-			if saveFirst && !closing {
+			if !windowsApp && !closing {
 				closing = true
 				runtime.EventsEmit(c, "closing")
 				time.AfterFunc(2*time.Second, func() { runtime.Quit(c) })

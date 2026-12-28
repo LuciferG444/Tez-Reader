@@ -220,7 +220,7 @@ function turn (d) {
   else view.scrollTop += d * (view.clientHeight - 60)
 }
 let pend = null; let shownToc = null
-const saveP = wait(() => flush(), MAC ? 150 : 600)
+const saveP = wait(() => flush(), 600)
 async function flush () { if (pend) { const p = pend; pend = null; try { await api('progress', p) } catch {} } }
 function moved () {
   if (!book) return
