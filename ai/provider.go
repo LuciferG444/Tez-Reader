@@ -14,7 +14,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"time"
 
@@ -46,8 +45,8 @@ var tools = []Tool{
 	{ID: "codex", Name: "ChatGPT (Codex)", Kind: "cli", Note: "Uses your ChatGPT subscription", Install: `powershell -ExecutionPolicy ByPass -c "irm https://chatgpt.com/codex/install.ps1 | iex"`, SignIn: "codex login"},
 	{ID: "agy", Name: "Gemini (Antigravity)", Kind: "cli", Note: "Uses your Google account", Install: "irm https://antigravity.google/cli/install.ps1 | iex", SignIn: "agy"},
 	{ID: "manual", Name: "Any chat app (copy and paste)", Kind: "manual", Note: "Works with the Claude, ChatGPT or Gemini app, one part at a time", Found: true},
-	{ID: "ollama", Name: "Ollama", Kind: "local", Note: "Free, runs on this PC", URL: "http://localhost:11434/v1"},
-	{ID: "lmstudio", Name: "LM Studio", Kind: "local", Note: "Free, runs on this PC", URL: "http://localhost:1234/v1"},
+	{ID: "ollama", Name: "Ollama", Kind: "local", Note: "Free, runs on this computer", URL: "http://localhost:11434/v1"},
+	{ID: "lmstudio", Name: "LM Studio", Kind: "local", Note: "Free, runs on this computer", URL: "http://localhost:1234/v1"},
 	{ID: "anthropic", Name: "Claude API key", Kind: "api", Note: "Pay per use", Model: "claude-opus-5-6", Found: true},
 	{ID: "openai", Name: "OpenAI API key", Kind: "api", Note: "Pay per use", URL: "https://api.openai.com/v1", Found: true},
 	{ID: "gemini", Name: "Gemini API key", Kind: "api", Note: "Pay per use", URL: "https://generativelanguage.googleapis.com/v1beta/openai", Found: true},
@@ -81,22 +80,8 @@ func spec(id string) Tool {
 // locate also checks the installers' own folders, because an app started from
 // the Start menu keeps the PATH from before the tool was installed.
 func locate(id string) string {
-	home, _ := os.UserHomeDir()
-	local, roam := os.Getenv("LOCALAPPDATA"), os.Getenv("APPDATA")
-	dirs := []string{filepath.Join(home, ".local", "bin")}
-	if runtime.GOOS == "windows" {
-		if local != "" {
-			dirs = append(dirs, filepath.Join(local, "Programs", "OpenAI", "Codex", "bin"), filepath.Join(local, "agy", "bin"), filepath.Join(local, "Microsoft", "WinGet", "Links"), filepath.Join(local, "Microsoft", "WindowsApps"))
-		}
-		if roam != "" {
-			dirs = append(dirs, filepath.Join(roam, "npm"))
-		}
-	}
-	names := []string{id}
-	if runtime.GOOS == "windows" {
-		names = []string{id + ".exe", id + ".cmd"}
-	}
-	for _, n := range names {
+	dirs := places()
+	for _, n := range fileNames(id) {
 		if p, err := exec.LookPath(n); err == nil {
 			return p
 		}
@@ -162,7 +147,7 @@ func runCLI(ctx context.Context, c Config, system, user string, pic *Drawing) (s
 	bin := locate(c.Provider)
 	t := spec(c.Provider)
 	if bin == "" {
-		return "", "", fatal("%s is not installed on this PC. Open Settings for the install command", t.Name)
+		return "", "", fatal("%s is not installed on this computer. Open Settings for the install command", t.Name)
 	}
 	if !safeModel(c.Model) {
 		return "", "", fatal("the model name %q is not valid", c.Model)
@@ -212,7 +197,7 @@ func runCLI(ctx context.Context, c Config, system, user string, pic *Drawing) (s
 		args = append(args, "-")
 	}
 	cmd := exec.CommandContext(ctx, bin, args...)
-	cmd.Dir, cmd.Env, cmd.Stdin = dir, cliEnv(), strings.NewReader(stdin)
+	cmd.Dir, cmd.Env, cmd.Stdin = dir, append(cliEnv(), "PATH="+toolPath(filepath.Dir(bin))), strings.NewReader(stdin)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	hide(cmd)
@@ -308,7 +293,7 @@ func explain(t Tool, msg string) error {
 	switch {
 	case has("log in", "login", "not logged", "authenticat", "unauthorized", "401", "sign in", "oauth", "invalid api key"):
 		if t.SignIn != "" {
-			return fatal("%s is not signed in. Open PowerShell, run: %s   and sign in, then press Resume. (%s)", t.Name, t.SignIn, tail(msg))
+			return fatal("%s is not signed in. Open %s, run: %s   and sign in, then press Resume. (%s)", t.Name, Shell, t.SignIn, tail(msg))
 		}
 		return fatal("%s refused the key. Check it in Settings. (%s)", t.Name, tail(msg))
 	case has("usage limit", "rate limit", "limit reached", "hit your", "quota", "429", "too many requests", "credit"):

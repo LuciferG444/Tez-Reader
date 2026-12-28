@@ -7,7 +7,7 @@ const KEYS = [
   ['Be a Writer', [['Ctrl+B Ctrl+I Ctrl+U', 'Bold, italics, underline'], ['Ctrl+Shift+N', 'Footnote'], ['Ctrl+F', 'Find and replace'], ['Ctrl+Z Ctrl+Y', 'Undo or redo'], ['F9', 'Focus on the page']]]
 ]
 const keysBox = () => {
-  const keys = k => k.split(' ').flatMap(x => [h('kbd', {}, x), ' '])
+  const keys = k => k.split(' ').flatMap(x => [h('kbd', {}, keyName(x)), ' '])
   dialog(true, h('h2', {}, 'Keyboard shortcuts'), h('div', { className: 'keys' }, KEYS.map(([t, l]) => h('section', {}, h('h3', {}, t), h('dl', {}, l.flatMap(([k, d]) => [h('dt', {}, keys(k)), h('dd', {}, d)]))))), h('div', { className: 'acts' }, h('button', { className: 'main', onclick: () => $('#dlg').close() }, 'Close')))
 }
 const GUIDE = [
@@ -21,7 +21,7 @@ const GUIDE = [
   ['Take a novel elsewhere', 'Choose File, then Export. You get a new EPUB with your changes, translations and pictures.']
 ]
 const guideBox = () => dialog(true, h('h2', {}, 'How to use Tez Reader'), h('div', { className: 'guide' }, GUIDE.flatMap(([t, d]) => [h('h3', {}, t), h('p', {}, d)])), h('div', { className: 'acts' }, h('button', { className: 'main', onclick: () => $('#dlg').close() }, 'Close'), h('button', { onclick: keysBox }, 'Keyboard shortcuts')))
-const aboutBox = () => dialog(false, h('h2', {}, 'Tez Reader'), h('p', {}, 'A fast novel reader with word fixes, AI translation, an offline narrator and a place to write.'), h('p', { className: 'note' }, 'Your novels stay on this PC. Text is sent out only when you use an online AI tool.'), h('div', { className: 'acts' }, h('button', { className: 'main', onclick: () => $('#dlg').close() }, 'Close')))
+const aboutBox = () => dialog(false, h('h2', {}, 'Tez Reader'), h('p', {}, 'A fast novel reader with word fixes, AI translation, an offline narrator and a place to write.'), h('p', { className: 'note' }, `Your novels stay on this ${PC}. Text is sent out only when you use an online AI tool.`), h('div', { className: 'acts' }, h('button', { className: 'main', onclick: () => $('#dlg').close() }, 'Close')))
 
 async function fileMenu () {
   const recent = (await api('library')).filter(b => b.id !== (book || nv?.book)?.id).sort((a, b) => b.opened - a.opened).slice(0, 5)
@@ -34,7 +34,7 @@ async function fileMenu () {
     W && ['Export as EPUB…', () => $('#w-export').click()],
     ...!inWriter && (book || nv) ? ['This novel', ...novelItems((book || nv.book).id), ''] : [],
     ['Library folder…', folderBox], '',
-    window.runtime && ['Exit', run(async () => { await flush(); await wFlush(); window.runtime.Quit() })]
+    window.runtime && [MAC ? 'Quit' : 'Exit', run(async () => { await flush(); await wFlush(); window.runtime.Quit() })]
   ]
 }
 const settingsMenu = () => [
@@ -51,7 +51,7 @@ const MENUS = [['File', fileMenu], ['Settings', settingsMenu], ['Help', helpMenu
 let menuOpen = -1 // a menu of the bar, or 99 for one that belongs to a button
 let menuBtn = null
 const tidy = l => l.filter(x => x === '' || x).filter((x, k, a) => x !== '' || k > 0 && a[k - 1] !== '' && k < a.length - 1)
-const dropDown = (name, l) => h('div', { id: 'drop', role: 'menu', 'aria-label': name }, l.map(x => x === '' ? h('hr') : typeof x === 'string' ? h('small', {}, x) : h('button', { role: 'menuitem', onclick: () => { closeMenu(); x[1]() } }, h('span', {}, x[0]), x[2] && h('kbd', {}, x[2]))))
+const dropDown = (name, l) => h('div', { id: 'drop', role: 'menu', 'aria-label': name }, l.map(x => x === '' ? h('hr') : typeof x === 'string' ? h('small', {}, x) : h('button', { role: 'menuitem', onclick: () => { closeMenu(); x[1]() } }, h('span', {}, x[0]), x[2] && h('kbd', {}, keyName(x[2])))))
 function popMenu (b, items) {
   const again = menuBtn === b && menuOpen === 99; closeMenu(); if (again) return
   menuOpen = 99; menuBtn = b; const d = dropDown('Options', tidy(items)); d.className = 'pop'; document.body.append(d)

@@ -72,7 +72,7 @@ const refineBox = run(async id => {
     return [h('div', { className: 'r-cover' }, h('div', {}, h('div', { className: 'cover' }, src ? h('img', { src, alt: 'Cover' }) : r.cover ? "The file's own cover" : r.title), h('div', { className: 'acts' }, h('button', { type: 'button', onclick: () => file.click() }, 'Choose picture'), file, pics.own && h('button', { type: 'button', onclick: () => set({}) }, "Use the file's own"))),
       h('div', {}, field('Title', h('input', { type: 'text', value: r.title, oninput: e => { r.title = e.target.value; touch() } })), field('Author', h('input', { type: 'text', value: r.author, oninput: e => { r.author = e.target.value; touch() } })),
         pics.pictures.length > 0 && h('div', { className: 'f' }, h('span', {}, 'Pictures at the start of the book'), h('div', { className: 'r-pics' }, pics.pictures.map(p => h('button', { type: 'button', 'aria-pressed': String(r.cover?.path === p), 'aria-label': 'Use this picture as the cover', onclick: () => set({ path: p }) }, h('img', { src: resURL(id, p), alt: '' }))))),
-        h('p', { className: 'note' }, 'You can also copy a picture and press Ctrl+V here.')))]
+        h('p', { className: 'note' }, keyName('You can also copy a picture and press Ctrl+V here.'))))]
   }
   const draw = () => {
     const a = document.activeElement?.textContent

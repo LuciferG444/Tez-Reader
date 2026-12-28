@@ -1,4 +1,4 @@
-// Tez Reader: a fast EPUB reader for Windows.
+// Tez Reader: a fast EPUB reader for Windows, Mac and Linux.
 package main
 
 import (
@@ -10,10 +10,13 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
+	"github.com/wailsapp/wails/v2/pkg/options/linux"
+	"github.com/wailsapp/wails/v2/pkg/options/mac"
 	"github.com/wailsapp/wails/v2/pkg/options/windows"
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
@@ -24,6 +27,9 @@ import (
 
 //go:embed frontend
 var assets embed.FS
+
+//go:embed build/appicon.png
+var icon []byte
 
 type window struct{ W, H int }
 
@@ -67,12 +73,18 @@ func main() {
 	}
 
 	var ctx context.Context
-	var once sync.Once
+	var firstMu sync.Mutex
+	asked := false // the page has taken the first file
 	cwd, _ := os.Getwd()
 	first := bookArg(os.Args[1:], cwd)
 	filter := []runtime.FileFilter{{DisplayName: "EPUB books (*.epub)", Pattern: "*.epub"}}
 	readable := []runtime.FileFilter{{DisplayName: "Books (*.epub, *.pdf, *.zip)", Pattern: "*.epub;*.pdf;*.zip"}}
-	s.Startup = func() (p string) { once.Do(func() { p = first }); return }
+	s.Startup = func() (p string) {
+		firstMu.Lock()
+		defer firstMu.Unlock()
+		p, first, asked = first, "", true
+		return
+	}
 	s.PickOpen = func() (string, error) {
 		return runtime.OpenFileDialog(ctx, runtime.OpenDialogOptions{Title: "Open a book", Filters: readable})
 	}
@@ -91,6 +103,21 @@ func main() {
 		}
 	}
 
+	// A Mac hands over a double-clicked file this way, also while the app starts.
+	openMac := func(p string) {
+		firstMu.Lock()
+		early := !asked
+		if early {
+			first = p
+		}
+		firstMu.Unlock()
+		if !early {
+			runtime.WindowUnminimise(ctx)
+			open(p)
+		}
+	}
+	closing := false
+
 	size := window{1240, 860}
 	winFile := filepath.Join(dir, "window.json")
 	_ = store.Load(winFile, &size)
@@ -108,10 +135,30 @@ func main() {
 			ctx = c
 			runtime.OnFileDrop(c, func(_, _ int, paths []string) { open(bookArg(paths, cwd)) })
 		},
+		OnDomReady: func(c context.Context) {
+			if windowsApp || runtime.WindowIsMaximised(c) || runtime.WindowIsFullscreen(c) {
+				return
+			}
+			l, _ := runtime.ScreenGetAll(c)
+			for _, x := range l { // the title bar and the Mac's menu bar also need room
+				if w, h := within(size.W, size.H, x.Size.Width, x.Size.Height-70); x.IsCurrent && (w != size.W || h != size.H) {
+					runtime.WindowSetSize(c, w, h)
+					runtime.WindowCenter(c)
+				}
+			}
+		},
 		OnBeforeClose: func(c context.Context) bool {
 			if !runtime.WindowIsMaximised(c) && !runtime.WindowIsFullscreen(c) && !runtime.WindowIsMinimised(c) {
 				w, h := runtime.WindowGetSize(c)
 				_ = store.Save(winFile, window{w, h})
+			}
+			// WebKit drops what a page sends while it closes, so the page saves
+			// first and then quits. It gets two seconds.
+			if !windowsApp && !closing {
+				closing = true
+				runtime.EventsEmit(c, "closing")
+				time.AfterFunc(2*time.Second, func() { runtime.Quit(c) })
+				return true
 			}
 			return false
 		},
@@ -126,6 +173,12 @@ func main() {
 				open(bookArg(d.Args, d.WorkingDirectory))
 			},
 		},
+		Mac: &mac.Options{
+			OnFileOpen:                   openMac,
+			DisableEscapeExitsFullscreen: true, // Escape closes panels
+			About:                        &mac.AboutInfo{Title: "Tez Reader", Message: "A fast novel reader", Icon: icon},
+		},
+		Linux: &linux.Options{Icon: icon, ProgramName: "tez-reader", WebviewGpuPolicy: linux.WebviewGpuPolicyNever},
 		Windows: &windows.Options{
 			WebviewUserDataPath:  filepath.Join(dir, "webview"),
 			IsZoomControlEnabled: false,

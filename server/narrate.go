@@ -33,7 +33,7 @@ func (s *Server) say(ctx context.Context, v sayReq) ([]byte, error) {
 		return nil, errors.New("this text is too long to read aloud")
 	}
 	if !s.Voice.Ready() {
-		return nil, errors.New("the offline voices are not on this PC yet. Get them in Voices")
+		return nil, errors.New("the offline voices are not on this computer yet. Get them in Voices")
 	}
 	for _, x := range voice.Voices {
 		if x.SID == v.Voice && x.Lang == v.Lang {

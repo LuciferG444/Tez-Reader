@@ -60,7 +60,7 @@ func (h *Host) Say(ctx context.Context, text, lang string, sid int, round int64)
 		b, err = h.say(text, lang, sid)
 		if err != nil && !errors.As(err, &told) {
 			h.Stop()
-			err = errors.New("the speech engine stopped working on this PC. Choose a Windows voice")
+			err = errors.New("the speech engine stopped working on this computer. Choose another voice")
 		}
 	}
 	return b, err

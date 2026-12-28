@@ -75,7 +75,7 @@ async function pArt () {
   out.push(...artFields(art, can, tool, artExtra, v => { artExtra = v }, drawPanel))
   const mine = artJob && artJob.status === 'drawing'
   if (tool === 'manual') out.push(manualArt())
-  else if (cur && !cur.found) out.push(h('p', { className: 'err' }, cur.name + ' is not installed on this PC.'), h('div', { className: 'acts' }, h('button', { onclick: aiSetup }, 'Set it up')))
+  else if (cur && !cur.found) out.push(h('p', { className: 'err' }, cur.name + ` is not installed on this ${PC}.`), h('div', { className: 'acts' }, h('button', { onclick: aiSetup }, 'Set it up')))
   else {
     out.push(artCost(cur),
       h('div', { className: 'acts' }, h('button', { className: 'main', disabled: mine, onclick: run(makePic) }, 'Make picture'), mine && h('button', { onclick: run(async () => { await api('art/cancel', {}); artPoll() }) }, 'Cancel'), h('span', { className: 'note', id: 'art-time' })))
@@ -92,7 +92,7 @@ async function makePic () {
 }
 function manualArt () {
   const file = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: run(async e => { const f = e.target.files[0]; if (f) await addPic(f) }) })
-  return h('div', {}, h('p', { className: 'note' }, 'Copy the request and send it in the ChatGPT or Gemini app. When the picture is ready, copy it there and press Ctrl+V here, or save it and choose the file.'),
+  return h('div', {}, h('p', { className: 'note' }, `Copy the request and send it in the ChatGPT or Gemini app. When the picture is ready, copy it there and press ${keyName('Ctrl+V')} here, or save it and choose the file.`),
     h('div', { className: 'acts' }, h('button', { className: 'main', onclick: run(async () => { if (artWhat === 'who' && !artWho.trim()) throw new Error('Choose a character first.'); await copy((await api('art/prompt', artReq('manual'))).prompt); toast('Copied. Paste it into your chat app.') }) }, 'Copy request'), h('button', { onclick: () => file.click() }, 'Choose picture file'), file))
 }
 async function addPic (f) {

@@ -109,6 +109,8 @@ Section
     !insertmacro wails.associateCustomProtocols
 
     !insertmacro wails.writeUninstaller
+    # Windows' list of installed apps shows the name without a number.
+    DeleteRegValue SHELL_CONTEXT "${UNINST_KEY}" "DisplayVersion"
 SectionEnd
 
 Section "uninstall"

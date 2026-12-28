@@ -20,7 +20,7 @@ func must(t *testing.T, err error) {
 }
 
 // Data from the older hidden folder has to arrive complete in the library folder.
-func TestLibraryFromBefore15(t *testing.T) {
+func TestLibraryFromBefore(t *testing.T) {
 	d := t.TempDir()
 	src := filepath.Join(d, "n.epub")
 	novel(t, src, 2, 3)
@@ -97,6 +97,7 @@ func TestLibraryFromBefore15(t *testing.T) {
 
 func TestPDF(t *testing.T) {
 	c, _ := setup(t, 1, 1)
+	c.s.closeBooks() // or it stays open for a while, and Windows cannot delete it
 	d := t.TempDir()
 	p := filepath.Join(d, "x.pdf")
 	data, err := os.ReadFile("../pdf/testdata/novel.pdf")

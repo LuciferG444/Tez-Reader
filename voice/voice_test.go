@@ -81,7 +81,8 @@ func TestDownload(t *testing.T) {
 	}
 }
 
-// TestSpeak needs the real voices: TEZ_VOICE=<folder> go test ./voice
+// TestSpeak needs the real voices, and downloads them if they are not in the
+// folder: TEZ_VOICE=<folder> go test ./voice
 func TestSpeak(t *testing.T) {
 	d := os.Getenv("TEZ_VOICE")
 	if d == "" {
@@ -89,6 +90,14 @@ func TestSpeak(t *testing.T) {
 	}
 	h := NewHost(d)
 	defer h.Stop()
+	if !h.Ready() {
+		for h.Download(); h.Status().Phase != ""; {
+			time.Sleep(time.Second)
+		}
+		if v := h.Status(); !v.Ready {
+			t.Fatalf("%+v", v)
+		}
+	}
 	for i, x := range []struct {
 		lang, text string
 		sid        int

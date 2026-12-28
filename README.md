@@ -1,6 +1,6 @@
 # Tez Reader
 
-A fast novel reader for Windows. It opens EPUB and PDF books, fixes wrong names and words across a whole novel, translates chapters with the AI tool you already use, and reads aloud offline. It also has a separate place to write your own novels.
+A fast novel reader for Windows, Mac and Linux. It opens EPUB and PDF books, fixes wrong names and words across a whole novel, translates chapters with the AI tool you already use, and reads aloud offline. It also has a separate place to write your own novels.
 
 ![Reading a novel with the chapter list and notes open](docs/reading.png)
 
@@ -38,7 +38,7 @@ A fast novel reader for Windows. It opens EPUB and PDF books, fixes wrong names 
 | Tool | What it needs |
 | --- | --- |
 | Claude (Claude Code), ChatGPT (Codex), Gemini (Antigravity) | The tool installed and signed in with your own account |
-| Ollama, LM Studio | A model running on your PC |
+| Ollama, LM Studio | A model running on your computer |
 | Claude, OpenAI or Gemini API | Your own API key, billed per use |
 | Any chat app | Nothing. Copy the text out and paste the reply back |
 
@@ -48,8 +48,8 @@ A fast novel reader for Windows. It opens EPUB and PDF books, fixes wrong names 
 - ChatGPT (Codex) and Gemini (Antigravity) draw with your own account. OpenAI and Gemini API keys work too. For any other chat app, copy the request and paste the picture back.
 
 ### Reading aloud
-- 27 natural English voices, plus Hindi, Spanish, French, Italian and Portuguese ones, that run on your PC. They need one download of about 360 MB and then work offline. Voices built into Windows work too.
-- The narrator reads the text on the page, original or translated, and picks a voice for its language. Languages without a natural voice need a Windows voice.
+- 27 natural English voices, plus Hindi, Spanish, French, Italian and Portuguese ones, that run on your computer. They need one download of about 360 MB and then work offline. Voices built into Windows and macOS work too. On Linux, reading aloud needs the natural voices.
+- The narrator reads the text on the page, original or translated, and picks a voice for its language. Languages without a natural voice need a voice from Windows or macOS.
 - Choose a voice for each character. Everyone else gets your default man's or woman's voice.
 - The app guesses who is speaking, so it is sometimes wrong. You can correct any line.
 
@@ -72,9 +72,34 @@ A fast novel reader for Windows. It opens EPUB and PDF books, fixes wrong names 
 ## Your files and privacy
 
 - Your original book files are never changed.
-- Books, notes and settings stay on your PC. Text is sent out only when you use an online AI tool, and then only the part you chose, with the names the app has collected for that novel. If you ask AI to find how a character looks, the app picks the passages that describe them and sends those. For a summary, it sends the opening chapters, about 14,000 characters.
+- Books, notes and settings stay on your computer. Text is sent out only when you use an online AI tool, and then only the part you chose, with the names the app has collected for that novel. If you ask AI to find how a character looks, the app picks the passages that describe them and sends those. For a summary, it sends the opening chapters, about 14,000 characters.
 - In Be a Writer, the AI editor gets the paragraphs you ask about, the novel's title and your character list.
-- API keys are stored encrypted with your Windows sign-in.
+- API keys are stored encrypted: with your Windows sign-in, with your Mac's keychain, or with the password store of your Linux desktop. A Linux system without a password store uses a file that only you can read.
+
+## Install
+
+Download the file for your computer from [Releases](https://github.com/LuciferG444/Tez-Reader/releases/latest).
+
+| Computer | File |
+| --- | --- |
+| Windows 10 or 11 | `TezReader-Windows-Setup.exe`, or `TezReader-Windows.exe` to run it without installing |
+| Mac with macOS 13 or later, Apple or Intel | `TezReader-Mac.dmg` |
+| Ubuntu, Debian, Mint | `TezReader-Linux-x86_64.deb` |
+| Fedora, Arch and others | `TezReader-Linux-x86_64.tar.gz` |
+
+**Windows** may show "Windows protected your PC" because the app is not signed. Click **More info**, then **Run anyway**.
+
+**Mac:** open the `.dmg` and drag Tez Reader to Applications. The first time you open it, macOS says it cannot check the app. Close that message, open **System Settings**, then **Privacy & Security**, scroll down and click **Open Anyway**. You need to do this once.
+
+**Ubuntu, Debian, Mint:** you need Ubuntu 22.04, Debian 12, Mint 21 or later. Open the `.deb` with your software app, or run this in the folder with the file:
+
+```
+sudo apt install ./TezReader-Linux-x86_64.deb
+```
+
+**Other Linux systems:** unpack the `.tar.gz` and run `./install.sh` in its folder. It tells you if WebKitGTK 4.1 is missing. `./install.sh remove` removes the app.
+
+For Linux on ARM, choose the files that end in `aarch64`.
 
 ## How to use it
 
@@ -100,8 +125,10 @@ A fast novel reader for Windows. It opens EPUB and PDF books, fixes wrong names 
 | `S` / `W` | Narrator: skip or go back one paragraph |
 | `O` | Switch between the original and your version |
 | `F1` | All shortcuts |
-| `F11` | Full screen |
+| `F11` | Full screen (`⌃⌘F` on a Mac) |
 | `Esc` | Close a panel, or go back to the library |
+
+On a Mac, use `⌘` instead of `Ctrl`.
 
 In Be a Writer:
 
@@ -116,18 +143,37 @@ In Be a Writer:
 
 - Scanned PDFs are pictures of pages. They can be read, but translation, word fixes and the narrator need real text.
 - PDFs with complex layouts, such as columns or tables, may not convert cleanly.
-- Only Windows is supported.
+- The Mac and Linux apps are new. They are built and tested automatically, but have had little use on real computers so far.
+- The Mac app is not signed with a paid Apple certificate, so macOS warns you the first time. See [Install](#install).
 
 ## Build it yourself
 
-You need [Go 1.27](https://go.dev/dl/) and [NSIS](https://nsis.sourceforge.io/) for the installer. It builds on Windows or Linux.
+You need [Go 1.27](https://go.dev/dl/). GitHub also builds the app, with the steps in `.github/workflows/build.yml`.
 
 ```
 go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.5
+```
+
+Windows, on Windows or Linux, with [NSIS](https://nsis.sourceforge.io/) for the installer:
+
+```
 wails build -platform windows/amd64 -nsis -skipbindings -s -trimpath -webview2 embed
 ```
 
-The app and its installer are written to `build/bin`.
+Mac, on a Mac with the Xcode command line tools:
+
+```
+wails build -platform darwin/universal -skipbindings -s -trimpath
+```
+
+Linux, with `libgtk-3-dev`, `libwebkit2gtk-4.1-dev` and ImageMagick:
+
+```
+wails build -tags webkit2_41 -skipbindings -s -trimpath
+build/linux/package.sh
+```
+
+The results are in `build/bin`.
 
 To run the tests, or open the same app in a browser at `http://127.0.0.1:8765`:
 
@@ -136,11 +182,11 @@ go test ./...
 go run ./cmd/devserver -data ./tmp-data
 ```
 
-`TestSpeak` runs only when `TEZ_VOICE` is set to a folder with the downloaded voices.
+`TestSpeak` runs only when `TEZ_VOICE` is set to a folder. It downloads the voices there, about 360 MB, if they are missing.
 
 ## How the code is organised
 
-The backend is Go. The interface is plain HTML, CSS and JavaScript, shown with [Wails](https://wails.io) in Microsoft's WebView2.
+The backend is Go. The interface is plain HTML, CSS and JavaScript, shown with [Wails](https://wails.io) in the system's own web view: WebView2 on Windows, WebKit on Mac and WebKitGTK on Linux. Files ending in `_windows.go`, `_darwin.go`, `_linux.go` and `_other.go`, and `frontend/os.js`, hold what differs between them.
 
 | Folder | What it does |
 | --- | --- |
@@ -156,7 +202,7 @@ The backend is Go. The interface is plain HTML, CSS and JavaScript, shown with [
 | `server/` | Connects the interface to everything above |
 | `frontend/` | The interface |
 
-Settings and voices are kept in `%APPDATA%\TezReader`.
+Settings and voices are kept in `%APPDATA%\TezReader` on Windows, `~/Library/Application Support/TezReader` on a Mac and `~/.config/TezReader` on Linux.
 
 ## Contributors
 
