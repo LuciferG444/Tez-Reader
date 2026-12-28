@@ -35,6 +35,11 @@ A fast novel reader for Windows. It opens EPUB and PDF books, fixes wrong names 
 | Claude, OpenAI or Gemini API | Your own API key, billed per use |
 | Any chat app | Nothing. Copy the text out and paste the reply back |
 
+### Pictures
+- Select a scene, or choose a character, and an AI tool draws it. Pictures you keep show in the chapter and go into exported books.
+- Save how a character looks, or let AI find it in the novel, so they look alike in every picture.
+- ChatGPT (Codex) and Gemini (Antigravity) draw with your own account. OpenAI and Gemini API keys work too. For any other chat app, copy the request and paste the picture back.
+
 ### Reading aloud
 - 27 natural English voices, plus Hindi, Spanish, French, Italian and Portuguese ones, that run on your PC. They need one download of about 360 MB and then work offline. Voices built into Windows work too.
 - Choose a voice for each character. Everyone else gets your default man's or woman's voice.
@@ -42,13 +47,13 @@ A fast novel reader for Windows. It opens EPUB and PDF books, fixes wrong names 
 
 ### Library
 - Reading status, star ratings, collections and notes for each novel.
-- Every novel has its own folder in `Tez Reader Library` in your home folder, with a copy of the book and your edits, notes and bookmarks. You can move the library anywhere.
-- **Export** saves a new EPUB with your edits, translations and word fixes in it.
+- Every novel has its own folder in `Tez Reader Library` in your home folder, with a copy of the book and your edits, notes, bookmarks and pictures. You can move the library anywhere.
+- **Export** saves a new EPUB with your edits, translations, word fixes and pictures in it.
 
 ## Your files and privacy
 
 - Your original book files are never changed.
-- Books, notes and settings stay on your PC. Text is sent out only when you use an online AI tool, and then only the part you chose, with the names the app has collected for that novel.
+- Books, notes and settings stay on your PC. Text is sent out only when you use an online AI tool, and then only the part you chose, with the names the app has collected for that novel. If you ask AI to find how a character looks, the app picks the passages that describe them and sends those.
 - API keys are stored encrypted with your Windows sign-in.
 
 ## How to use it
@@ -69,6 +74,7 @@ A fast novel reader for Windows. It opens EPUB and PDF books, fixes wrong names 
 | `M` | Bookmarks and notes |
 | `N` | Names and words |
 | `A` | AI |
+| `I` | Pictures |
 | `L` | Listen or pause |
 | `O` | Show the original text |
 | `F11` | Full screen |
@@ -110,6 +116,7 @@ The backend is Go. The interface is plain HTML, CSS and JavaScript, shown with [
 | `pdf/` | Turns a PDF into an EPUB |
 | `rules/` | Replaces words and names |
 | `ai/` | Talks to the AI tools |
+| `art/` | Keeps the pictures and writes the drawing requests |
 | `cast/` | Guesses who speaks each line |
 | `voice/` | Downloads and runs the offline voices |
 | `store/` | Keeps the library, one folder per novel |
