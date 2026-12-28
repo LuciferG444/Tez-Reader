@@ -1,33 +1,133 @@
 # Tez Reader
 
-A fast EPUB and PDF reader for Windows with AI translation and word fixes.
+A fast novel reader for Windows. It opens EPUB and PDF books, fixes wrong names and words across a whole novel, translates chapters with the AI tool you already use, and reads aloud offline.
 
-- Go backend, plain HTML/CSS/JS interface, shown in the WebView2 that ships with Windows.
-- `epub/` opens books lazily and exports edited copies. `rules/` replaces words and names.
-  `ai/` runs the person's own AI tools. `store/` keeps the library: one folder per novel, by default in `Tez Reader Library` in the home folder.
-  Settings and voices are in `%APPDATA%\TezReader`.
-- `pdf/` turns a PDF into an EPUB: whole paragraphs, chapters and pictures, without page headers.
-- `cast/` guesses who speaks each line. `voice/` reads aloud with Kokoro voices in a separate process.
-- Original EPUB files are never modified. Edits are stored per paragraph and can be undone.
+![Reading a novel with the chapter list and notes open](docs/reading.png)
 
-## Build
+## Features
 
-    go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.5
-    wails build -platform windows/amd64 -nsis -skipbindings -s -trimpath -webview2 embed
+### Reading
+- Opens **EPUB** and **PDF** files, and **ZIP** files that hold books. You can also drop a file on the window.
+- PDF novels are turned into normal flowing text with chapters, so fonts, themes and all the tools below work on them.
+- Scroll, or turn pages with one or two pages side by side.
+- Five themes (Light, Sepia, Gray, Dark, Black), any background and text color, six fonts, and your own text size, line spacing and width.
+- Search inside a novel, bookmarks, notes on selected words and notes for a whole chapter.
 
-Needs Go 1.27 and NSIS. Works from Windows or Linux.
+![Two pages side by side in the dark theme](docs/pages-dark.png)
 
-## Test
+### Fixing names and words
+- Replace a wrong name or word everywhere in one novel, or in all novels, and see the changes before you save.
+- The app lists the names it finds in a novel and points out similar spellings that may be the same person.
+- Edit any paragraph by hand.
+- **Original** shows the book without any of your changes.
 
-    go test ./...
-    go run ./cmd/devserver -data ./tmp-data      # opens the same app at http://127.0.0.1:8765
-    TEZ_VOICE=<folder with the voices> go test ./voice
+![Previewing a name change across a whole novel](docs/fix-name.png)
 
-## Voices
+### Translating and editing with AI
+- Translate, smooth out a rough machine translation, or give your own instruction, for selected paragraphs, a chapter, a range of chapters or the whole novel.
+- Character names are remembered, to keep them the same from chapter to chapter.
+- You choose the tool:
 
-The offline voices are downloaded by the app on request and are not part of this source.
+| Tool | What it needs |
+| --- | --- |
+| Claude (Claude Code), ChatGPT (Codex), Gemini (Antigravity) | The tool installed and signed in with your own account |
+| Ollama, LM Studio | A model running on your PC |
+| Claude, OpenAI or Gemini API | Your own API key, billed per use |
+| Any chat app | Nothing. Copy the text out and paste the reply back |
 
-- Voices: Kokoro-82M v1.0, Apache 2.0.
-- Speech engine: sherpa-onnx 1.13.8, Apache 2.0. Its build includes espeak-ng, GPL 3.
+### Reading aloud
+- 27 natural English voices, plus Hindi, Spanish, French, Italian and Portuguese ones, that run on your PC. They need one download of about 360 MB and then work offline. Voices built into Windows work too.
+- Choose a voice for each character. Everyone else gets your default man's or woman's voice.
+- The app guesses who is speaking, so it is sometimes wrong. You can correct any line.
 
-PDF files are read with PDFium (Apache 2.0) through go-pdfium (MIT), which are part of the app.
+### Library
+- Reading status, star ratings, collections and notes for each novel.
+- Every novel has its own folder in `Tez Reader Library` in your home folder, with a copy of the book and your edits, notes and bookmarks. You can move the library anywhere.
+- **Export** saves a new EPUB with your edits, translations and word fixes in it.
+
+## Your files and privacy
+
+- Your original book files are never changed.
+- Books, notes and settings stay on your PC. Text is sent out only when you use an online AI tool, and then only the part you chose, with the names the app has collected for that novel.
+- API keys are stored encrypted with your Windows sign-in.
+
+## How to use it
+
+1. Click **Open book** and choose an EPUB, PDF or ZIP file.
+2. Select any words to fix them, edit the paragraph, add a note, listen from there or use AI.
+3. Use the buttons at the top for chapters, search, names, notes, AI and appearance.
+
+| Key | Action |
+| --- | --- |
+| `←` `→` `Space` | Turn the page |
+| `Ctrl` + `←` / `→` | Previous or next chapter |
+| `Ctrl` + `O` | Open a book |
+| `Ctrl` + `F` | Search |
+| `Ctrl` + `+` / `-` | Text size |
+| `C` | Chapters |
+| `B` | Bookmark this place |
+| `M` | Bookmarks and notes |
+| `N` | Names and words |
+| `A` | AI |
+| `L` | Listen or pause |
+| `O` | Show the original text |
+| `F11` | Full screen |
+| `Esc` | Close a panel, or go back to the library |
+
+## Known limits
+
+- Scanned PDFs are pictures of pages. They can be read, but translation, word fixes and the narrator need real text.
+- PDFs with complex layouts, such as columns or tables, may not convert cleanly.
+- Only Windows is supported.
+
+## Build it yourself
+
+You need [Go 1.27](https://go.dev/dl/) and [NSIS](https://nsis.sourceforge.io/) for the installer. It builds on Windows or Linux.
+
+```
+go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.5
+wails build -platform windows/amd64 -nsis -skipbindings -s -trimpath -webview2 embed
+```
+
+The app and its installer are written to `build/bin`.
+
+To run the tests, or open the same app in a browser at `http://127.0.0.1:8765`:
+
+```
+go test ./...
+go run ./cmd/devserver -data ./tmp-data
+```
+
+`TestSpeak` runs only when `TEZ_VOICE` is set to a folder with the downloaded voices.
+
+## How the code is organised
+
+The backend is Go. The interface is plain HTML, CSS and JavaScript, shown with [Wails](https://wails.io) in Microsoft's WebView2.
+
+| Folder | What it does |
+| --- | --- |
+| `epub/` | Opens books and exports edited copies |
+| `pdf/` | Turns a PDF into an EPUB |
+| `rules/` | Replaces words and names |
+| `ai/` | Talks to the AI tools |
+| `cast/` | Guesses who speaks each line |
+| `voice/` | Downloads and runs the offline voices |
+| `store/` | Keeps the library, one folder per novel |
+| `server/` | Connects the interface to everything above |
+| `frontend/` | The interface |
+
+Settings and voices are kept in `%APPDATA%\TezReader`.
+
+## Licence and credits
+
+Tez Reader is released under the [MIT licence](LICENSE). The libraries it uses keep their own licences, listed in [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt). The main ones:
+
+- [Wails](https://github.com/wailsapp/wails), MIT
+- [PDFium](https://pdfium.googlesource.com/pdfium/), Apache 2.0, through [go-pdfium](https://github.com/klippa-app/go-pdfium), MIT
+
+The offline voices are not part of this repository. The app downloads them when you ask for them:
+
+- [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) voices, Apache 2.0
+- [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) speech engine, Apache 2.0. Its build includes [espeak-ng](https://github.com/espeak-ng/espeak-ng), GPL 3
+
+The screenshots show *Moby-Dick* by Herman Melville, which is in the public domain.
