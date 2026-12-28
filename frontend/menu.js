@@ -1,6 +1,5 @@
 'use strict'
 /* File, Settings and Help, the same on every screen. */
-const VERSION = '1.0.0' // also in wails.json
 const KEYS = [
   ['Anywhere', [['Ctrl+O', 'Open a book'], ['F1', 'This list'], ['F11', 'Full screen']]],
   ['Reading', [['← → Space', 'Turn the page'], ['Ctrl+← Ctrl+→', 'Previous or next chapter'], ['O', 'Switch between the original and your translated or edited text'], ['Ctrl+F', 'Search'], ['Ctrl++ Ctrl+-', 'Larger or smaller text'], ['C', 'Chapters'], ['H', "The novel's page, with its cover and summary"], ['B', 'Bookmark this place'], ['M', 'Bookmarks and notes'], ['N', 'Names and words'], ['A', 'AI'], ['I', 'Pictures'], ['Esc', 'Close a panel, or go back to the library']]],
@@ -22,7 +21,7 @@ const GUIDE = [
   ['Take a novel elsewhere', 'Choose File, then Export. You get a new EPUB with your changes, translations and pictures.']
 ]
 const guideBox = () => dialog(true, h('h2', {}, 'How to use Tez Reader'), h('div', { className: 'guide' }, GUIDE.flatMap(([t, d]) => [h('h3', {}, t), h('p', {}, d)])), h('div', { className: 'acts' }, h('button', { className: 'main', onclick: () => $('#dlg').close() }, 'Close'), h('button', { onclick: keysBox }, 'Keyboard shortcuts')))
-const aboutBox = () => dialog(false, h('h2', {}, 'Tez Reader ' + VERSION), h('p', {}, 'A fast novel reader with word fixes, AI translation, an offline narrator and a place to write.'), h('p', { className: 'note' }, 'Your novels stay on this PC. Text is sent out only when you use an online AI tool.'), h('div', { className: 'acts' }, h('button', { className: 'main', onclick: () => $('#dlg').close() }, 'Close')))
+const aboutBox = () => dialog(false, h('h2', {}, 'Tez Reader'), h('p', {}, 'A fast novel reader with word fixes, AI translation, an offline narrator and a place to write.'), h('p', { className: 'note' }, 'Your novels stay on this PC. Text is sent out only when you use an online AI tool.'), h('div', { className: 'acts' }, h('button', { className: 'main', onclick: () => $('#dlg').close() }, 'Close')))
 
 async function fileMenu () {
   const recent = (await api('library')).filter(b => b.id !== (book || nv?.book)?.id).sort((a, b) => b.opened - a.opened).slice(0, 5)
