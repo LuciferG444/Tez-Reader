@@ -1,11 +1,10 @@
-/* Be a Writer. An editor's desk: cool paper, a blue pencil for the pen and for
-   added words, a red one for cuts. Shares its controls with the reader. */
+/* Be a Writer. Uses the app's colors, and shares its controls
+   with the reader. */
 @font-face{font-family:Literata;src:url(fonts/literata-latin-wght-normal.woff2) format("woff2");font-weight:200 900;font-display:swap;unicode-range:U+0-FF,U+131,U+152-153,U+2BB-2BC,U+2C6,U+2DA,U+2DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 @font-face{font-family:Literata;src:url(fonts/literata-latin-wght-italic.woff2) format("woff2");font-weight:200 900;font-style:italic;font-display:swap;unicode-range:U+0-FF,U+131,U+152-153,U+2BB-2BC,U+2C6,U+2DA,U+2DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 @font-face{font-family:Literata;src:url(fonts/literata-latin-ext-wght-normal.woff2) format("woff2");font-weight:200 900;font-display:swap;unicode-range:U+100-2BA,U+2BD-2C5,U+2C7-2CC,U+2CE-2D7,U+2DD-2FF,U+1E00-1E9F,U+1EF2-1EFF,U+20A0-20AB,U+20AD-20C0}
 @font-face{font-family:Literata;src:url(fonts/literata-latin-ext-wght-italic.woff2) format("woff2");font-weight:200 900;font-style:italic;font-display:swap;unicode-range:U+100-2BA,U+2BD-2C5,U+2C7-2CC,U+2CE-2D7,U+2DD-2FF,U+1E00-1E9F,U+1EF2-1EFF,U+20A0-20AB,U+20AD-20C0}
-[data-theme=desk]{--bg:#e6eaf1;--paper:#fbfcfe;--ink:#1b2234;--dim:#5b657b;--line:#cfd6e3;--accent:#2a4fc4;--on:#fff;--tint:#dde5fa;--mark:#ffe08a;--cut:#b9302a;--cuttint:#fbe4e2}
-[data-theme=desknight]{--bg:#0f131c;--paper:#171c28;--ink:#d3d9e6;--dim:#8b95ab;--line:#2b3345;--accent:#93abff;--on:#0f1630;--tint:#222c4a;--mark:#6b5a1d;--cut:#ff9087;--cuttint:#41232a;color-scheme:dark}
+body{--cut:var(--err);--cuttint:color-mix(in srgb,var(--err) 15%,var(--paper))}
 :root{--book:Literata,"Nirmala UI",Georgia,serif;--wsize:19px;--wwidth:38rem}
 #writer{flex:1;min-height:0;display:flex;flex-direction:column;background:var(--bg)}
 #writer .grow{flex:1;min-width:0}
@@ -93,7 +92,7 @@
 .sug{background:var(--paper);border:1px solid var(--line);border-radius:7px;padding:11px 12px;margin-bottom:10px;font:400 15px/1.55 var(--book)}
 .sug .acts{font-family:var(--ui);margin:9px 0 0}
 .sug.gone{opacity:.6}
-.sug ins{color:var(--accent);background:var(--tint);text-decoration:none;border-radius:2px}
+.sug ins{color:var(--accent);background:var(--tint);text-underline-offset:3px;border-radius:2px}
 .sug del{color:var(--cut);background:var(--cuttint);border-radius:2px}
 .crit{white-space:pre-wrap;font:400 15px/1.6 var(--book);background:var(--paper);border:1px solid var(--line);border-radius:7px;padding:12px 14px;margin-bottom:10px}
 /* people, names, notes */

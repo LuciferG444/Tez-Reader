@@ -16,7 +16,7 @@ const allNames = c => [c.name, ...c.alias.split(',')].map(s => s.trim()).filter(
 
 /* ---------- the two rooms ---------- */
 function wLook () {
-  document.body.dataset.theme = ui.wNight ? 'desknight' : 'desk'
+  tint()
   const r = document.documentElement.style; r.setProperty('--wsize', (ui.wSize || 19) + 'px'); r.setProperty('--wwidth', (ui.wWidth || 38) + 'rem')
 }
 const enterWriter = run(async () => {
@@ -38,7 +38,7 @@ async function wHome () {
 }
 function drawHome () {
   const again = run(async () => { wList = await api('w'); drawHome() })
-  const head = h('div', { className: 'whead' }, h('h1', {}, 'My novels'), h('button', { className: 'quiet', onclick: () => { ui.wNight = !ui.wNight; saveUI(); wLook(); drawHome() } }, ui.wNight ? 'Day' : 'Night'), h('button', { onclick: run(() => api('w/show', {})) }, 'Open folder'), h('button', { onclick: run(library) }, 'Go to reading'), wList.length > 0 && h('button', { className: 'main', onclick: newNovel }, 'New novel'))
+  const head = h('div', { className: 'whead' }, h('h1', {}, 'My novels'), tintBtn(), h('button', { onclick: run(() => api('w/show', {})) }, 'Open folder'), h('button', { onclick: run(library) }, 'Go to reading'), wList.length > 0 && h('button', { className: 'main', onclick: newNovel }, 'New novel'))
   if (!wList.length) {
     const i = h('input', { type: 'text', placeholder: 'Title, or a working title', 'aria-label': 'Title of the novel', maxLength: 200 })
     $('#w-home').replaceChildren(head, h('div', { className: 'wstart' }, h('h2', {}, 'What is your novel called?'), h('p', { className: 'note' }, `You can change the title at any time. Your writing is saved on this ${PC} as you type.`), h('form', { onsubmit: run(async e => { e.preventDefault(); await create(i.value) }) }, i, h('button', { className: 'main' }, 'Start writing'))))
@@ -241,7 +241,7 @@ function footnote (s) {
 }
 function pageLook () {
   const r = (label, k, min, max, st, d) => field(label, h('input', { type: 'range', min, max, step: st, value: ui[k] || d, oninput: e => { ui[k] = +e.target.value; wLook(); saveUI() } }))
-  dialog(false, h('h2', {}, 'Page look'), seg([[false, 'Day'], [true, 'Night']], !!ui.wNight, v => { ui.wNight = v; wLook(); saveUI() }), r('Text size', 'wSize', 14, 30, 1, 19), r('Page width', 'wWidth', 26, 60, 1, 38), check('Turn "straight" quotes into curly ones, and -- into a dash', !ui.wPlain, v => { ui.wPlain = !v; saveUI() }), h('div', { className: 'acts' }, h('button', { className: 'main', onclick: () => $('#dlg').close() }, 'Done')))
+  dialog(false, h('h2', {}, 'Page look'), ...tintSegs(pageLook), r('Text size', 'wSize', 14, 30, 1, 19), r('Page width', 'wWidth', 26, 60, 1, 38), check('Turn "straight" quotes into curly ones, and -- into a dash', !ui.wPlain, v => { ui.wPlain = !v; saveUI() }), h('div', { className: 'acts' }, h('button', { className: 'main', onclick: () => $('#dlg').close() }, 'Done')))
 }
 async function copyCh () {
   await wFlush(); const c = wp.cloneNode(true); const notes = []
