@@ -10,6 +10,8 @@ A fast novel reader for Windows, Mac and Linux. It opens EPUB and PDF books, fix
 
 ### Reading
 - Opens **EPUB** and **PDF** files, and **ZIP** files that hold books. You can also drop a file on the window.
+- Gets a novel **from a link**: paste the address of its page on a website, check the chapter list, and it becomes a book in your library. You can read while the rest comes in.
+- Looks for **new chapters** twice a day, or when you ask, and adds them at the end. Your place, notes, edits and name fixes stay.
 - PDF novels are turned into normal flowing text with chapters, so fonts, themes and all the tools below work on them.
 - Each novel has its own page with the cover, a summary and its chapters. **Continue reading** goes to where you stopped.
 - Scroll, or turn pages with one or two pages side by side.
@@ -78,6 +80,7 @@ A fast novel reader for Windows, Mac and Linux. It opens EPUB and PDF books, fix
 
 - Your original book files are never changed.
 - Books, notes and settings stay on your computer. Text is sent out only when you use an online AI tool, and then only the part you chose, with the names the app has collected for that novel. If you ask AI to find how a character looks, the app picks the passages that describe them and sends those. For a summary, it sends the opening chapters, about 14,000 characters.
+- Novels from a link are fetched straight from their site, one page at a time. Only chapters that anyone can open are fetched, and pages that a site closes to apps are left alone. Follow the rules of the site.
 - In Be a Writer, the AI editor gets the paragraphs you ask about, the novel's title and your character list.
 - API keys are stored encrypted: with your Windows sign-in, with your Mac's keychain, or with the password store of your Linux desktop. A Linux system without a password store uses a file that only you can read.
 
