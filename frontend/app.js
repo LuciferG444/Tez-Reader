@@ -17,6 +17,7 @@ function look () {
   r.setProperty('--cols', ui.cols)
   const v = $('#view'); v.classList.toggle('ownink', !!ui.ink)
   for (const [k, c] of [['--paper', ui.paper], ['--ink', ui.ink]]) c ? v.style.setProperty(k, c) : v.style.removeProperty(k)
+  for (const [k, c] of [['--page', ui.paper], ['--pageink', ui.ink]]) c ? r.setProperty(k, c) : r.removeProperty(k) // for the strip above the page in full screen
   try { localStorage.theme = ui.theme } catch {}
 }
 function relook () { if (!book) { look(); sample(); saveUI(); return } const p = place(); look(); layout(); goBlock(p.block); saveUI() }

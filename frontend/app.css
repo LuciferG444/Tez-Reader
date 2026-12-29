@@ -291,16 +291,18 @@ dialog.big{width:min(920px,95vw)}
 /* full screen: the options hide while reading or writing */
 body[data-deep] #menu,body[data-deep=read] #reader>.bar{display:none}
 body[data-deep].peek #menu{display:flex}
-body[data-deep=read].peek #menu{position:fixed;inset:0 0 auto;z-index:12}
-body[data-deep=read].peek #reader>.bar{display:flex;position:fixed;inset:30px 0 auto;z-index:12}
-body[data-deep=read] .side{top:0}
-#peek{position:fixed;z-index:13;top:0;left:50%;transform:translateX(-50%);width:60px;height:24px;padding:0;display:flex;align-items:center;justify-content:center;border-top:0;border-radius:0 0 12px 12px;background:var(--paper);color:var(--ink);box-shadow:0 2px 10px #0003}
-#peek:hover{color:var(--accent);border-color:var(--accent)}
-body.peek #peek svg{transform:rotate(180deg)}
+body[data-deep=read].peek #reader>.bar{display:flex}
+body[data-deep=read] #stage{position:relative;overflow:hidden;padding-top:16px;background:var(--page,var(--paper))} /* the handle never lies on the text */
+body[data-deep=read].peek #view.pages{flex:1;align-self:flex-start}
+#peek{position:fixed;z-index:13;top:0;left:50%;transform:translateX(-50%);width:150px;height:16px;padding:0;border:0;background:none;animation:peek .2s}
+#peek::before{content:"";position:absolute;top:6px;left:50%;width:44px;height:4px;border-radius:2px;background:var(--ink);opacity:.32;transform:translateX(-50%);transition:width .15s,opacity .15s,background .15s}
+#peek:hover::before,#peek:focus-visible::before{width:64px;opacity:1;background:var(--accent)}
+body[data-deep=read] #peek:not(:hover,:focus-visible)::before{background:var(--pageink,var(--ink))}
 body[data-deep=read].peek #peek{top:76px}
-body[data-deep=write] #peek{height:13px;border-radius:0 0 8px 8px} /* the writing bar stays below it */
-body[data-deep=write].peek #peek{top:30px}
-#peek path{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+body[data-deep=write] #peek{height:11px} /* the writing tools stay below it */
+body[data-deep=write] #peek::before{top:3px}
+body[data-deep=write].peek #peek{top:20px;height:10px}
+@keyframes peek{from{opacity:0}}
 #web{flex:none;display:flex;align-items:center;gap:12px;padding:7px 14px;background:var(--tint);border-top:1px solid var(--line)}
 #web[hidden]{display:none}
 #web>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
