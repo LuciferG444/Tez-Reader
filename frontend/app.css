@@ -301,3 +301,19 @@ body[data-deep=read].peek #peek{top:76px}
 body[data-deep=write] #peek{height:13px;border-radius:0 0 8px 8px} /* the writing bar stays below it */
 body[data-deep=write].peek #peek{top:30px}
 #peek path{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#web{flex:none;display:flex;align-items:center;gap:12px;padding:7px 14px;background:var(--tint);border-top:1px solid var(--line)}
+#web[hidden]{display:none}
+#web>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#web .m{flex:0 0 140px;height:4px;background:var(--line);border-radius:2px}
+#web .m i{display:block;height:100%;background:var(--accent);border-radius:2px}
+#web button{padding:3px 10px}
+#web small{color:var(--dim)}
+.fresh{color:var(--accent);font-weight:600}
+#n-web{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:14px 0 4px;color:var(--dim)}
+#n-web .err{flex-basis:100%;margin:0}
+.k-link{display:flex;gap:8px;margin:0 0 12px}
+.k-link input{flex:1;min-width:0}
+.k-found{display:grid;grid-template-columns:120px 1fr;gap:18px;margin:6px 0 10px}
+.k-found .cover{width:120px}
+.k-found h3{margin:0 0 6px}
+.k-count{margin:4px 0 0}

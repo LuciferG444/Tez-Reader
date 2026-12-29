@@ -88,7 +88,7 @@ function stars (n, on) {
 function drawShelf () {
   const shelf = $('#shelf')
   if (!shelfList.length) {
-    shelf.replaceChildren(h('div', { className: 'empty' }, h('h2', {}, 'Open your first novel'), h('p', {}, 'Choose an EPUB, PDF or ZIP file, or drop one anywhere in this window. Your original file is never changed.'), h('button', { className: 'main', onclick: pick }, 'Open book')))
+    shelf.replaceChildren(h('div', { className: 'empty' }, h('h2', {}, 'Open your first novel'), h('p', {}, 'Choose an EPUB, PDF or ZIP file, or drop one anywhere in this window. Your original file is never changed.'), h('div', { className: 'acts', style: 'justify-content:center' }, h('button', { className: 'main', onclick: pick }, 'Open book'), h('button', { onclick: () => linkBox() }, 'Novel from a link'))))
     return
   }
   const q = shelfQ.trim().toLowerCase()
@@ -99,7 +99,7 @@ function drawShelf () {
     return h('div', { className: 'cell', oncontextmenu: e => { e.preventDefault(); popMenu(e.currentTarget.querySelector('.dots3'), novelItems(b.id)) } },
       h('button', { className: 'book', title: b.title, onclick: run(() => openBook({ id: b.id })) }, bookName(b), h('b', {}, b.title), b.author && h('small', { className: 'by' }, b.author),
         h('span', { className: 'bar2' }, h('i', { style: `width:${p}%` })), h('small', {}, st === 'plan' && !p ? plural(b.chapters, 'chapter') : `Chapter ${(b.progress.ch + 1).toLocaleString()} of ${b.chapters.toLocaleString()}, ${p}%`)),
-      h('div', { className: 'meta' }, h('small', { className: 'st ' + st }, STATUS.find(s => s[0] === st)[1]), b.rating > 0 && stars(b.rating), h('button', { className: 'link', onclick: () => details(b.id) }, 'Edit')),
+      h('div', { className: 'meta' }, b.web?.fresh > 0 || b.web?.wait > 0 && !b.web.err && !b.web.paused && !b.web.going && !b.web.walk ? h('small', { className: 'fresh' }, `${(b.web.fresh || b.web.wait).toLocaleString()} new`) : h('small', { className: 'st ' + st }, STATUS.find(s => s[0] === st)[1]), b.rating > 0 && stars(b.rating), h('button', { className: 'link', onclick: () => details(b.id) }, 'Edit')),
       h('button', { className: 'dots3', 'aria-label': 'Options for ' + b.title, title: 'Options', 'aria-haspopup': 'menu', onclick: e => popMenu(e.currentTarget, novelItems(b.id)) }, dots3()))
   }))
 }
@@ -139,7 +139,7 @@ function choose (v) {
 // show opens the text, where the reader stopped or at a chapter.
 function show (v, to) {
   narStop(); nv = null; $('#novel').hidden = true
-  book = v.book; names = v; marks = v.marks; edited = new Set(v.edited); cache.clear(); orig = !!to?.orig; toc = orig ? v.raw : v.toc; sel = []; fixes = v.fixes; shownSrc = ''; voiceLang = ''; artOpen(); drawOrig()
+  book = { ...v.book, web: v.web }; names = v; marks = v.marks; edited = new Set(v.edited); cache.clear(); orig = !!to?.orig; toc = orig ? v.raw : v.toc; sel = []; fixes = v.fixes; shownSrc = ''; voiceLang = ''; artOpen(); drawOrig()
   $('#library').hidden = true; $('#reader').hidden = false; $('#toc').hidden = true; closePanel()
   if (to?.ch != null) load(to.ch, { frag: to.frag, block: to.block }); else load(Math.min(book.progress.ch, book.chapters - 1), { block: book.progress.block })
   if (edited.size) refreshToc()
@@ -602,7 +602,7 @@ function sample () { const e = $('#sample'); if (e) { e.style.background = shown
 const exportBook = run(async (id = book.id) => { toast('Saving…'); const v = await api('export', { b: id }); toast(v ? 'Saved to ' + v.path : 'Not saved.') })
 
 /* ---------- wiring ---------- */
-$('#lib-open').onclick = pick; $('#lib-write').onclick = enterWriter; $('#lib-names').onclick = libNames; $('#lib-ai').onclick = () => aiSetup(); $('#lib-look').onclick = libLook; $('#lib-voice').onclick = libVoice; $('#b-listen').onclick = narToggle
+$('#lib-open').onclick = pick; $('#lib-web').onclick = () => linkBox(); $('#lib-write').onclick = enterWriter; $('#lib-names').onclick = libNames; $('#lib-ai').onclick = () => aiSetup(); $('#lib-look').onclick = libLook; $('#lib-voice').onclick = libVoice; $('#b-listen').onclick = narToggle
 $('#b-lib').onclick = run(library); $('#b-mark').onclick = () => toggleMark(); $('#b-toc').onclick = toggleToc
 for (const p of ['search', 'names', 'notes', 'art', 'ai', 'look']) $('#b-' + p).onclick = () => openPanel(p)
 /* The switch between the book as it was and the reader's version of it. It is
