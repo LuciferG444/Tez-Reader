@@ -2,7 +2,7 @@
 /* Tidying up a novel: its chapters, title, cover and summary, lines that
    websites added, and translations that are not wanted. */
 const novelItems = id => [
-  ['Edit details…', () => shelfDetails(id)], ['Refine…', () => refineBox(id)], ['Remove watermarks…', () => cutBox({}, id)], ['Remove translation…', () => dropBox(id)], '',
+  ['Edit details…', () => shelfDetails(id)], ['Cover…', () => bookCover(id)], ['Refine…', () => refineBox(id)], ['Remove watermarks…', () => cutBox({}, id)], ['Remove translation…', () => dropBox(id)], '',
   ['Export as EPUB…', () => exportBook(id)], ["Open the novel's folder", run(() => api('folder/show', { b: id }))], '',
   ['Remove from library', run(async () => { if (book || nv) { await flush(); await library() } await api('remove', { b: id }); await refreshShelf(); toast('Removed from the shelf. Its folder is kept, so opening the novel again brings everything back.') })]
 ]
