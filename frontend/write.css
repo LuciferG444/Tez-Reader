@@ -109,3 +109,24 @@
 .vers button{display:block;width:100%;text-align:left;border-color:transparent;background:none}
 .wtext{font-size:16px;padding-right:8px}
 @media (max-width:1020px){#w-list{width:200px}#w-panel{width:300px}#w-sheet{padding:36px 30px 60px}}
+/* the contents page */
+#w-toc{flex:1;min-height:0;display:flex;flex-direction:column;--font:var(--book)}
+#w-toc .bar{background:var(--bg)}
+#t-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;color:var(--dim)}
+#t-body{flex:1;overflow:auto;padding:34px 32px 60px}
+#t-body>*{max-width:900px;margin-inline:auto}
+#t-body .n-about h1{font-weight:600;font-size:34px;letter-spacing:-.02em}
+.t-ch{display:flex;align-items:center;gap:14px;padding:5px 6px 5px 12px;border-bottom:1px solid var(--line)}
+.t-ch:hover{background:var(--tint)}
+.t-ch.over{box-shadow:0 -2px 0 var(--accent)}
+.t-ch i{font-style:normal;min-width:2ch;text-align:right;color:var(--dim);font-variant-numeric:tabular-nums}
+.t-ch .open,.t-ch>span{flex:1;min-width:0;border:0;background:none;text-align:left;padding:6px 0;font:500 17px/1.35 var(--book);overflow:hidden;text-overflow:ellipsis}
+.t-ch .none{color:var(--dim)}
+.t-ch input{flex:1}
+.t-ch small{color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap}
+.t-ch .mark{color:var(--accent);font-weight:600}
+.t-more{padding:7px}
+.t-more path{fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round}
+.t-add{margin-top:14px}
+.t-gone{margin-top:34px}
+.t-gone h2{font-size:14px;color:var(--dim);margin:0 0 4px}

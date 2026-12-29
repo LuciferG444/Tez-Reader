@@ -34,7 +34,7 @@ async function leaveWriter () {
 /* ---------- my novels ---------- */
 async function wHome () {
   await wFlush(); wFocus(false); hideSel(); W = null; wCloseFind()
-  wList = await api('w'); $('#w-desk').hidden = true; $('#w-home').hidden = false; drawHome()
+  wList = await api('w'); $('#w-desk').hidden = $('#w-toc').hidden = true; $('#w-home').hidden = false; drawHome()
 }
 function drawHome () {
   const again = run(async () => { wList = await api('w'); drawHome() })
@@ -48,32 +48,36 @@ function drawHome () {
     h('div', { className: 'side2' }, h('select', { 'aria-label': 'Status of ' + n.title, onchange: run(async e => { await api('w/details', { w: n.id, status: e.target.value }); again() }) }, WSTATUS.map(([k, t]) => h('option', { value: k, selected: k === n.status }, t === 'Ideas' ? 'Idea' : t))), h('button', { className: 'link', onclick: () => novelDetails(n, again) }, 'Details')))
   $('#w-home').replaceChildren(head, ...WSTATUS.flatMap(([k, t]) => { const l = wList.filter(n => n.status === k); return l.length ? [h('h2', {}, t), ...l.map(row)] : [] }))
 }
-async function create (title) { const n = await api('w/new', { title, author: ui.wAuthor || '' }); await openNovel(n.id) }
+async function create (title) { const n = await api('w/new', { title, author: ui.wAuthor || '' }); await openNovel(n.id, true) }
 function newNovel () {
   const i = h('input', { type: 'text', maxLength: 200 })
   dialog(false, h('form', { onsubmit: run(async e => { e.preventDefault(); await create(i.value); $('#dlg').close() }) }, h('h2', {}, 'New novel'), field('Title, or a working title', i), h('div', { className: 'acts' }, h('button', { className: 'main' }, 'Start writing'), h('button', { type: 'button', onclick: () => $('#dlg').close() }, 'Cancel')))); i.focus()
 }
 function novelDetails (n, done) {
-  const set = o => run(async () => { const v = await api('w/details', { w: n.id, ...o }); Object.assign(n, v); if (W?.id === n.id) { W = v; wBar() } done?.() })()
+  const set = o => run(async () => { const v = await api('w/details', { w: n.id, ...o }); Object.assign(n, v); if (W?.id === n.id) { W = v; wBar(); if (wOnToc()) wDrawToc() } done?.() })()
   dialog(false, h('h2', {}, 'Details'), field('Title', h('input', { type: 'text', value: n.title, maxLength: 200, onchange: e => set({ title: e.target.value }) })),
     field('Author name', h('input', { type: 'text', value: n.author, maxLength: 120, onchange: e => { ui.wAuthor = e.target.value; saveUI(); set({ author: e.target.value }) } })),
     h('div', { className: 'f' }, h('span', {}, 'Status')), seg(WSTATUS.map(([k, t]) => [k, t === 'Ideas' ? 'Idea' : t]), n.status, v => set({ status: v })),
     field('What it is about', h('textarea', { value: n.about, style: 'min-height:90px', placeholder: 'A few lines. The AI editor and the name ideas use this too.', onchange: e => set({ about: e.target.value }) })),
     field('Goal: words a day (0 for none)', h('input', { type: 'number', min: 0, max: 100000, step: 100, value: n.goal, onchange: e => set({ goal: Math.round(+e.target.value) || 0 }) })),
-    h('p', { className: 'note' }, 'To set a cover, open Pictures, click a picture and choose Use as cover.'),
-    h('div', { className: 'acts' }, h('button', { className: 'main', onclick: () => $('#dlg').close() }, 'Done'), h('button', { onclick: run(() => api('w/show', { w: n.id })) }, 'Open its folder'),
+    h('div', { className: 'acts' }, h('button', { className: 'main', onclick: () => $('#dlg').close() }, 'Done'), h('button', { onclick: () => writerCover(n, done) }, 'Cover'), h('button', { onclick: run(() => api('w/show', { w: n.id })) }, 'Open its folder'),
       !W && h('button', { onclick: run(async e => { if (e.target.dataset.sure !== '1') { e.target.dataset.sure = '1'; e.target.textContent = 'Take it off the list?'; return } await api('w/remove', { w: n.id }); $('#dlg').close(); done?.(); toast('Moved to the folder "Removed novels" inside My Writing. Nothing was erased.') }) }, 'Remove')))
 }
 
 /* ---------- opening and saving ---------- */
-async function openNovel (id) {
+// A novel opens on its contents page. A new one goes straight to its first chapter.
+async function openNovel (id, start) {
   W = await api('w/novel?w=' + id); wPanel = ''; wc = ''; wArt = null
-  $('#w-home').hidden = true; $('#w-desk').hidden = false; $('#w-panel').hidden = true; $('#w-list').hidden = !!ui.wNoList; $('#w-chapters').setAttribute('aria-pressed', !ui.wNoList); drawTabs(); wTools()
-  const l = live(); wArt = await api('art?b=' + id)
-  if (l.length) await openCh((l.find(c => c.id === W.last) || l[0]).id); else await addCh('')
+  wArt = await api('art?b=' + id)
+  if (start) await wGoOn(); else await wContents()
+}
+const wGoOn = async () => { const l = live(); if (l.length) await openCh((l.find(c => c.id === W.last) || l[0]).id); else await addCh('') }
+function wDesk () {
+  if (!$('#w-desk').hidden) return
+  $('#w-home').hidden = $('#w-toc').hidden = true; $('#w-desk').hidden = false; $('#w-panel').hidden = !wPanel; $('#w-list').hidden = !!ui.wNoList; $('#w-chapters').setAttribute('aria-pressed', !ui.wNoList); drawTabs(); wTools()
 }
 async function openCh (id, toEnd) {
-  await wFlush(); hideSel()
+  await wFlush(); hideSel(); wDesk()
   const [t, r] = await Promise.all([api(`w/text?w=${W.id}&c=${id}`), api(`w/review?w=${W.id}&c=${id}`)])
   wc = id; wKept = false; wRev = r; wCaret = null
   setPage(t.html); wSaved = pageHTML(); wDirty = false
@@ -112,6 +116,7 @@ function wChanged () {
   $('#w-saved').textContent = 'Saving…'; wCount(); wMarksSoon(); wSave()
 }
 function wFlush (keep) {
+  if (wNaming) wName()
   wBusy = wBusy.then(async () => {
     if (!W || !wDirty || !wc) return
     const html = pageHTML(); const id = W.id; const c = wc; wDirty = false
@@ -159,7 +164,10 @@ async function dropCh (c) {
   await wFlush(); const l = live(); const i = l.indexOf(chOf(c.id)); W = await api('w/chapter', { w: W.id, c: c.id, deleted: true })
   const next = l[i + 1] || l[i - 1]; next ? await openCh(next.id) : await addCh(''); toast('Chapter deleted. You can bring it back at the bottom of the chapter list.')
 }
-wtitle.addEventListener('input', wait(run(async () => { if (!W) return; const n = await api('w/chapter', { w: W.id, c: wc, title: wtitle.value }); if (W?.id === n.id) { W = n; drawList(); wBar() } }), 400))
+let wNaming = null // a chapter title that is not saved yet
+const wName = () => { const t = wNaming; wNaming = null; if (t) wBusy = wBusy.then(run(async () => { const n = await api('w/chapter', t); if (W?.id === n.id) { W = n; drawList(); wBar() } })) }
+const wNameSoon = wait(wName, 400)
+wtitle.addEventListener('input', () => { if (W && wc) { wNaming = { w: W.id, c: wc, title: wtitle.value }; wNameSoon() } })
 wtitle.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === 'ArrowDown') { e.preventDefault(); wp.focus() } })
 
 /* ---------- writing tools ---------- */
@@ -419,7 +427,7 @@ async function pWPics () {
   out.push(h('h3', {}, 'Pictures of this novel'), l.length ? h('div', { className: 'pics' }, l.map(p => h('button', { title: p.caption, onclick: () => wPicBox(p.id) }, h('img', { src: `/art/${W.id}/${p.id}`, alt: p.caption || 'Picture', loading: 'lazy' }), h('small', {}, p.caption)))) : h('p', { className: 'note' }, 'None yet.'))
   setTimeout(artTime, 0); return out
 }
-const wArtDone = run(async j => { if (j.status === 'done') wArt = await api('art?b=' + W.id); if (wPanel === 'pics') drawPanelW(); if (j.status === 'failed' && wPanel !== 'pics') toast(j.error); if (j.status === 'done') { if ($('#dlg').open || wIsFocus()) toast('Your picture is ready in Pictures.'); else wPicBox(j.picture) } })
+const wArtDone = run(async j => { if (j.status === 'done') wArt = await api('art?b=' + W.id); if (wPanel === 'pics') drawPanelW(); if (j.status === 'failed' && wPanel !== 'pics') toast(j.error); if (j.status === 'done') { if ($('#dlg').open || wIsFocus() || $('#w-desk').hidden) toast('Your picture is ready in Pictures.'); else wPicBox(j.picture) } })
 document.addEventListener('paste', e => { if (!W || wPanel !== 'pics' || $('#dlg').open || wp.contains(e.target)) return; const f = [...e.clipboardData.files].find(x => x.type.startsWith('image/')); if (f) { e.preventDefault(); run(async () => { wNeed(); const p = await wAddPic(f); drawPanelW(); wPicBox(p.id) })() } })
 // wPlace puts a picture after the paragraph with the cursor.
 function wPlace (id, after) { const f = h('figure', { 'data-pic': id }); const b = after || blockAt(wCaret?.startContainer) || wp.lastElementChild; let t = b; while (t && t.parentElement !== wp) t = t.parentElement; t ? t.after(f) : wp.append(f); if (!f.nextElementSibling) f.after(h('p', {}, h('br'))); wChanged(); f.scrollIntoView({ block: 'center' }) }
@@ -447,13 +455,14 @@ document.addEventListener('mouseup', e => {
 $('#w-scroll').addEventListener('scroll', () => hideSel(), { passive: true })
 function wKeys (e) {
   if (!W || $('#dlg').open) return
+  if (wOnToc()) { if (e.key === 'Escape' && !e.target.matches('input')) run(wHome)(); return }
   if (e.key === 'F9') { e.preventDefault(); wFocus(!wIsFocus()); return }
   if (e.key === 'Escape') { if (!$('#seltools').hidden) hideSel(); else if (!$('#w-find').hidden) { wCloseFind(); backToCaret() } else if (wIsFocus()) wFocus(false); else if (wPanel) wOpen(wPanel); return }
   if (!ctrl(e)) return
   const k = e.key.toLowerCase(); const f = e.shiftKey ? { n: () => footnote(), x: () => cmd('strikeThrough') }[k] : { f: openFind, h: openFind, s: () => { wDirty = true; wFlush(true); toast('Saved. The app also saves by itself as you type.') } }[k]
   if (f) { e.preventDefault(); f() }
 }
-$('#w-back').onclick = run(wHome); $('#w-focus').onclick = () => wFocus(true); $('#w-leave').onclick = () => wFocus(false)
+$('#w-back').onclick = run(() => wContents()); $('#w-focus').onclick = () => wFocus(true); $('#w-leave').onclick = () => wFocus(false)
 $('#w-chapters').onclick = () => { ui.wNoList = !ui.wNoList; saveUI(); $('#w-list').hidden = ui.wNoList; $('#w-chapters').setAttribute('aria-pressed', !ui.wNoList) }
 $('#w-export').onclick = run(async () => {
   await wFlush(); const v = await api('w/export', { w: W.id }); if (!v) return toast('Not saved.')
