@@ -14,6 +14,7 @@ A fast novel reader for Windows, Mac and Linux. It opens EPUB and PDF books, fix
 - Each novel has its own page with the cover, a summary and its chapters. **Continue reading** goes to where you stopped.
 - Scroll, or turn pages with one or two pages side by side.
 - Five themes (Light, Sepia, Gray, Dark, Black), any background and text color, six fonts, and your own text size, line spacing and width.
+- In **full screen** the options hide while you read or write. Move the mouse to the top or scroll up, and a small arrow brings them back.
 - Search inside a novel, bookmarks, notes on selected words and notes for a whole chapter.
 
 ![Two pages side by side in the dark theme](docs/pages-dark.png)
@@ -28,7 +29,8 @@ A fast novel reader for Windows, Mac and Linux. It opens EPUB and PDF books, fix
 
 ### Tidying up a novel
 - **Refine** finds the chapters of a book that has no table of contents. You check the list, correct it and save.
-- Change the title, author, cover and summary. AI can write the summary from the opening chapters.
+- Give any novel a **cover**: your own picture, one from the book, or one that AI makes from the title and summary.
+- Change the title, author and summary. AI can write the summary from the opening chapters.
 - **Remove watermarks** takes out lines such as "read it on ..." from one novel or all novels, also when they vary a little. The app suggests lines that look like watermarks, and shows every place before anything goes.
 
 ### Translating and editing with AI
@@ -63,6 +65,7 @@ A fast novel reader for Windows, Mac and Linux. It opens EPUB and PDF books, fix
 ### Be a Writer
 - Your own novels, in their own library, grouped as Writing, Ideas, On hold, Finished or Dropped.
 - A clean page with the usual tools: bold, italics, headings, quotes, scene breaks, footnotes, find and replace, word counts and a daily goal. **Focus** hides everything but the page.
+- Each novel has a **contents page** with its cover, word counts and chapters. Open, add, rename, reorder and delete chapters there. Exported books get a contents page too.
 - Everything is saved as you type. Earlier versions of each chapter are kept, and deleted chapters can be brought back.
 - The AI editor suggests corrections, and you accept or reject each one. It can also tighten the text, follow your own request or give feedback.
 - A page for each character, loose notes, and a name generator for many kinds of names that works offline.
@@ -127,6 +130,7 @@ For Linux on ARM, use the [.deb](https://github.com/LuciferG444/Tez-Reader/relea
 | `S` / `W` | Narrator: skip or go back one paragraph |
 | `O` | Switch between the original and your version |
 | `F1` | All shortcuts |
+| `F10` | Show the options while in full screen |
 | `F11` | Full screen (`⌃⌘F` on a Mac) |
 | `Esc` | Close a panel, or go back to the library |
 
