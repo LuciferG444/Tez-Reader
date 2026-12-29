@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tez Reader: free, open-source EPUB reader for Windows, Mac and Linux</title>
+<meta name="description" content="Tez Reader is a fast, free EPUB and PDF novel reader for Windows, Mac, Linux and Android. Fix wrong names, translate with your own AI tool and listen offline.">
+<link rel="canonical" href="https://luciferg444.github.io/Tez-Reader/">
+<link rel="icon" type="image/png" href="site/icon.png">
+<link rel="apple-touch-icon" href="site/icon.png">
+<link rel="preload" href="site/literata.woff2" as="font" type="font/woff2" crossorigin>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Tez Reader">
+<meta property="og:title" content="Tez Reader: a fast, free EPUB reader for novels">
+<meta property="og:description" content="Read EPUB and PDF novels, fix wrong names across the whole book, translate with your own AI tool and listen offline. Free and open source.">
+<meta property="og:url" content="https://luciferg444.github.io/Tez-Reader/">
+<meta property="og:image" content="https://luciferg444.github.io/Tez-Reader/site/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Tez Reader with a novel open beside its chapter list">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Tez Reader",
+  "description": "A fast, free and open-source EPUB and PDF novel reader with name fixes, AI translation and offline reading aloud.",
+  "url": "https://luciferg444.github.io/Tez-Reader/",
+  "image": "https://luciferg444.github.io/Tez-Reader/site/share.png",
+  "screenshot": "https://luciferg444.github.io/Tez-Reader/reading.png",
+  "applicationCategory": "UtilitiesApplication",
+  "applicationSubCategory": "EPUB reader",
+  "operatingSystem": "Windows 10, Windows 11, macOS 13 or later, Linux",
+  "downloadUrl": "https://github.com/LuciferG444/Tez-Reader/releases/latest",
+  "license": "https://github.com/LuciferG444/Tez-Reader/blob/main/LICENSE",
+  "sameAs": "https://github.com/LuciferG444/Tez-Reader",
+  "author": { "@type": "Person", "name": "LuciferG444", "url": "https://github.com/LuciferG444" },
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+}
+</script>
+<style>
+@font-face{font-family:Literata;src:url(site/literata.woff2) format("woff2");font-weight:200 900;font-display:swap}
+:root{--bg:#f7f8f7;--paper:#fff;--ink:#1d2321;--dim:#5d6a65;--line:#dbe1de;--accent:#0f6b57;--on:#fff;--tint:#e3f0ec;--mark:#ffe08a;color-scheme:light}
+:root[data-shade=sepia]{--bg:#ece0c8;--paper:#f5ecd9;--ink:#3d3123;--dim:#685840;--line:#d9c9aa;--accent:#2b6147;--on:#fff;--tint:#dfdfbf;--mark:#f3c969}
+:root[data-shade=dark]{--bg:#181c1b;--paper:#1f2423;--ink:#d3dad7;--dim:#8f9b96;--line:#323a38;--accent:#6cc5ad;--on:#10201b;--tint:#26352f;--mark:#6b5a1d;color-scheme:dark}
+@media(prefers-color-scheme:dark){:root:not([data-shade]){--bg:#181c1b;--paper:#1f2423;--ink:#d3dad7;--dim:#8f9b96;--line:#323a38;--accent:#6cc5ad;--on:#10201b;--tint:#26352f;--mark:#6b5a1d;color-scheme:dark}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:1.0625rem/1.6 "Segoe UI",system-ui,sans-serif}
+.w{max-width:70rem;margin:0 auto;padding:0 1.5rem}
+a{color:var(--accent);text-underline-offset:.2em}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px;border-radius:4px}
+h1,h2,h3{font-family:Literata,Georgia,serif;line-height:1.2;text-wrap:balance;margin:0}
+p{margin:.75rem 0 0}
+header{display:flex;align-items:center;gap:1.5rem;padding:1.25rem 0;flex-wrap:wrap}
+.name{display:flex;align-items:center;gap:.6rem;font:700 1.2rem Literata,Georgia,serif;color:var(--ink);text-decoration:none;margin-right:auto}
+.name img{width:2rem;height:2rem}
+.shades{display:flex;gap:.25rem}
+.shades button{font:inherit;font-size:.9rem;padding:.35rem .7rem;border:1px solid transparent;border-radius:6px;background:none;color:var(--dim);cursor:pointer}
+.shades button:hover{color:var(--ink)}
+.shades [aria-pressed=true]{background:var(--tint);color:var(--accent);font-weight:600}
+.hero{padding:3.5rem 0 0}
+h1{font-size:clamp(2.2rem,5.5vw,3.9rem);font-weight:700;letter-spacing:-.02em;max-width:17ch}
+.lead{font-size:1.25rem;max-width:37rem;margin-top:1.25rem}
+.get{display:flex;flex-wrap:wrap;gap:.75rem;margin-top:2rem}
+.b{display:inline-block;padding:.75rem 1.25rem;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);text-decoration:none;font-weight:600}
+.b:hover{border-color:var(--accent)}
+.b.on{background:var(--accent);border-color:var(--accent);color:var(--on)}
+.small{font-size:.95rem;color:var(--dim)}
+.shot{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:10px}
+.hero .shot{margin-top:3rem}
+section{padding:5rem 0 0}
+h2{font-size:clamp(1.7rem,3.5vw,2.4rem)}
+h3{font-size:1.25rem}
+.pair{display:grid;grid-template-columns:5fr 8fr;gap:3rem;align-items:center}
+.quote{margin:1.5rem 0 0;padding:1.25rem 1.5rem;background:var(--paper);border-radius:8px;font:1.1rem/1.7 Literata,Georgia,serif}
+del{color:var(--dim)}
+ins{background:var(--mark);text-decoration:none;padding:0 .15em;border-radius:3px}
+.more{display:grid;grid-template-columns:repeat(3,1fr);gap:2.5rem 3rem;margin-top:2.5rem}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:2rem;margin-top:2.5rem}
+figure{margin:0}
+figcaption{margin-top:.75rem;color:var(--dim);font-size:.95rem}
+table{width:100%;border-collapse:collapse;margin-top:2rem}
+th,td{text-align:left;padding:.9rem 1rem .9rem 0;border-bottom:1px solid var(--line);vertical-align:top}
+.faq{max-width:44rem}
+.faq h3{margin-top:2rem}
+footer{margin-top:6rem;padding:2rem 0 3rem;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:.5rem 1.5rem}
+@media(max-width:52rem){.pair,.two,.more{grid-template-columns:1fr}.pair{gap:2rem}section{padding-top:4rem}thead{display:none}tr{display:block;padding:1rem 0;border-bottom:1px solid var(--line)}td{display:block;padding:0;border:0}td:first-child{font-weight:600}.hero{padding-top:2rem}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<div class="w">
+<header>
+  <a class="name" href="./"><img src="site/icon.png" alt="" width="192" height="192">Tez Reader</a>
+  <a href="https://github.com/LuciferG444/Tez-Reader">GitHub</a>
+  <div class="shades" role="group" aria-label="Page color" hidden>
+    <button type="button" data-set="light">Light</button><button type="button" data-set="sepia">Sepia</button><button type="button" data-set="dark">Dark</button>
+  </div>
+</header>
+
+<main>
+<div class="hero">
+  <h1>Tez Reader, a fast EPUB reader for novels</h1>
+  <p class="lead">Open EPUB and PDF books on Windows, Mac or Linux. Fix wrong names across a whole novel, translate it with the AI tool you already use, or have it read to you offline. Free and open source.</p>
+  <div class="get" id="get">
+    <a class="b on" data-os="win" href="https://github.com/LuciferG444/Tez-Reader/releases/latest/download/TezReader-Windows-Setup.exe">Download for Windows</a>
+    <a class="b" data-os="mac" href="https://github.com/LuciferG444/Tez-Reader/releases/latest/download/TezReader-Mac.dmg">Mac</a>
+    <a class="b" data-os="linux" href="https://github.com/LuciferG444/Tez-Reader/releases/latest/download/TezReader-Linux-x86_64.deb">Linux (.deb)</a>
+    <a class="b" data-os="android" href="https://github.com/LuciferG444/Tezroid">Android</a>
+  </div>
+  <p class="small">Windows and macOS warn you the first time, because the app is not signed. <a href="https://github.com/LuciferG444/Tez-Reader#install">How to open it</a></p>
+  <img class="shot" src="reading.png" width="2480" height="1560" alt="Tez Reader with Moby-Dick open, the chapter list on the left and notes on the right">
+</div>
+
+<section class="pair">
+  <div>
+    <h2>One wrong name, fixed in every chapter</h2>
+    <p>Machine-translated novels often spell the same person three ways. Change the name once, see every place it will change, and save. Use the fix for one novel or for all of them.</p>
+    <p class="quote">The elder turned to <del>Lin Shao Yu</del> <ins>Lin Shaoyu</ins> and said nothing. <del>Lynn Shaoyu</del> <ins>Lin Shaoyu</ins> bowed.</p>
+    <p class="small">Your original book file is never changed.</p>
+  </div>
+  <img class="shot" src="fix-name.png" width="2480" height="1560" loading="lazy" alt="Previewing a name change in 253 places across 43 chapters">
+</section>
+
+<section>
+  <h2>Made for long novels</h2>
+  <div class="more">
+    <div><h3>Translate with your own AI</h3><p>Use Claude, ChatGPT or Gemini with your own account, an API key, or a local model in Ollama or LM Studio. Do a paragraph, a chapter or the whole novel.</p></div>
+    <div><h3>Listen offline</h3><p>Natural voices run on your computer after one download of about 360 MB. Give each character a voice of their own.</p></div>
+    <div><h3>Novels from a link</h3><p>Paste the address of a novel’s page and it becomes a book, with new chapters added later. Only chapters open to everyone are fetched, so some sites do not work.</p></div>
+    <div><h3>PDFs that read like books</h3><p>PDF novels become flowing text with chapters, so fonts, colors and name fixes work on them too. Scanned pages can only be viewed.</p></div>
+    <div><h3>Complete a novel</h3><p>Missing chapters? Give the app a newer file or a link. They go to the right place, and your notes and edits stay.</p></div>
+    <div><h3>Write your own</h3><p>Be a Writer is a separate place for your novels, with chapters, characters, earlier versions and EPUB export.</p></div>
+  </div>
+  <div class="two">
+    <figure><img class="shot" src="pages-dark.png" width="2480" height="1560" loading="lazy" alt="Two pages side by side in the dark theme"><figcaption>Two pages side by side, in the dark theme</figcaption></figure>
+    <figure><img class="shot" src="writer.png" width="2480" height="1560" loading="lazy" alt="The writing page with suggestions from the AI editor"><figcaption>Be a Writer, with the AI editor open</figcaption></figure>
+  </div>
+</section>
+
+<section>
+  <h2>Which one to download</h2>
+  <table>
+    <thead><tr><th scope="col">Your device</th><th scope="col">App</th><th scope="col">Good to know</th></tr></thead>
+    <tbody>
+    <tr><td>Windows 10 or 11</td><td><a href="https://github.com/LuciferG444/Tez-Reader/releases/latest/download/TezReader-Windows-Setup.exe">Tez Reader installer</a></td><td>Or <a href="https://github.com/LuciferG444/Tez-Reader/releases/latest/download/TezReader-Windows.exe">run it without installing</a></td></tr>
+    <tr><td>Windows, no web view</td><td><a href="https://github.com/LuciferG444/Tez-Reader--Native">Tez Reader - Native</a></td><td>Draws its own window and shares the same library</td></tr>
+    <tr><td>macOS 13 or later</td><td><a href="https://github.com/LuciferG444/Tez-Reader/releases/latest/download/TezReader-Mac.dmg">Tez Reader for Mac</a></td><td>Apple and Intel. Tested on GitHub’s Macs only</td></tr>
+    <tr><td>Linux</td><td><a href="https://github.com/LuciferG444/Tez-Reader/releases/latest/download/TezReader-Linux-x86_64.deb">.deb</a> or <a href="https://github.com/LuciferG444/Tez-Reader/releases/latest/download/TezReader-Linux-x86_64.tar.gz">.tar.gz</a></td><td>ARM files are on the <a href="https://github.com/LuciferG444/Tez-Reader/releases/latest">Releases page</a></td></tr>
+    <tr><td>Android 8 or newer</td><td><a href="https://github.com/LuciferG444/Tezroid">Tezroid</a></td><td>For 64-bit ARM phones and tablets</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="faq">
+  <h2>Questions</h2>
+  <h3>Is Tez Reader free?</h3>
+  <p>Yes. It is open source under the MIT license. Online AI tools may need your own account or API key, but reading, fixing names and listening do not.</p>
+  <h3>How do I open an EPUB file on Windows?</h3>
+  <p>Install Tez Reader, click <strong>Open book</strong> and choose the file, or drop it on the window. PDF files, and ZIP files with books in them, open the same way.</p>
+  <h3>Do my books leave my computer?</h3>
+  <p>No, unless you use an online AI tool. Then it gets the part you chose and the character names the app has collected.</p>
+  <h3>What does “Tez” mean?</h3>
+  <p>Tez (तेज़) is Hindi for fast. Tez Reader has nothing to do with the payment app that was once called Google Tez.</p>
+</section>
+</main>
+
+<footer class="small">
+  <a href="https://github.com/LuciferG444/Tez-Reader">Source code</a>
+  <a href="https://github.com/LuciferG444/Tez-Reader/issues">Report a problem</a>
+  <a href="mailto:luciferg.dev@gmail.com">luciferg.dev@gmail.com</a>
+  <span>Made by LuciferG444. The screenshots show Moby-Dick, which is in the public domain.</span>
+</footer>
+</div>
+<script>
+const root = document.documentElement, group = document.querySelector('.shades');
+const dark = matchMedia('(prefers-color-scheme: dark)');
+let shade = null;
+try { shade = localStorage.getItem('shade'); } catch {}
+function show() {
+  if (shade) root.dataset.shade = shade;
+  const now = shade || (dark.matches ? 'dark' : 'light');
+  for (const b of group.children) b.setAttribute('aria-pressed', b.dataset.set === now);
+}
+group.addEventListener('click', e => {
+  if (!e.target.dataset.set) return;
+  shade = e.target.dataset.set;
+  try { localStorage.setItem('shade', shade); } catch {}
+  show();
+});
+dark.addEventListener('change', show);
+group.hidden = false;
+show();
+
+// Put the download for this device first.
+const ua = navigator.userAgent;
+const os = /Android/.test(ua) ? 'android' : /iPhone|iPad/.test(ua) ? '' : /Mac/.test(ua) ? 'mac' : /Linux/.test(ua) ? 'linux' : 'win';
+const get = document.getElementById('get'), mine = get.querySelector(`[data-os="${os}"]`);
+if (mine && os !== 'win') {
+  const win = get.querySelector('[data-os=win]');
+  win.classList.remove('on'); win.textContent = 'Windows';
+  mine.classList.add('on'); mine.textContent = 'Download for ' + mine.textContent;
+  get.prepend(mine);
+}
+</script>
+</body>
+</html>
