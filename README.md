@@ -1,6 +1,6 @@
 # Tez Reader
 
-A fast novel reader for Windows, Mac and Linux. It opens EPUB and PDF books, fixes wrong names and words across a whole novel, translates chapters with the AI tool you already use, and reads aloud offline. It also has a separate place to write your own novels.
+A fast novel reader for Windows, Mac and Linux. It opens EPUB and PDF books, gets web novels from a link and adds their new chapters, fixes wrong names and words across a whole novel, translates with the AI tool you already use, and reads aloud offline. It also has a separate place to write your own novels.
 
 **Download:** [Windows](https://github.com/LuciferG444/Tez-Reader/releases/latest/download/TezReader-Windows-Setup.exe) · [Mac](https://github.com/LuciferG444/Tez-Reader/releases/latest/download/TezReader-Mac.dmg) · [Linux (.deb)](https://github.com/LuciferG444/Tez-Reader/releases/latest/download/TezReader-Linux-x86_64.deb) · [Linux (.tar.gz)](https://github.com/LuciferG444/Tez-Reader/releases/latest/download/TezReader-Linux-x86_64.tar.gz). See [Install](#install) for the first start.
 
@@ -10,8 +10,6 @@ A fast novel reader for Windows, Mac and Linux. It opens EPUB and PDF books, fix
 
 ### Reading
 - Opens **EPUB** and **PDF** files, and **ZIP** files that hold books. You can also drop a file on the window.
-- Gets a novel **from a link**: paste the address of its page on a website, check the chapter list, and it becomes a book in your library. You can read while the rest comes in.
-- Looks for **new chapters** twice a day, or when you ask, and adds them at the end. Your place, notes, edits and name fixes stay.
 - PDF novels are turned into normal flowing text with chapters, so fonts, themes and all the tools below work on them.
 - Each novel has its own page with the cover, a summary and its chapters. **Continue reading** goes to where you stopped.
 - Scroll, or turn pages with one or two pages side by side.
@@ -20,6 +18,13 @@ A fast novel reader for Windows, Mac and Linux. It opens EPUB and PDF books, fix
 - Search inside a novel, bookmarks, notes on selected words and notes for a whole chapter.
 
 ![Two pages side by side in the dark theme](docs/pages-dark.png)
+
+### Novels from a link
+- Click **From a link** and paste the address of a novel's page. Check the title and the chapter list, choose where to start, and it becomes a book in your library. You can read while the rest comes in.
+- While the app is open, it looks for **new chapters** twice a day, or when you ask, and adds them at the end. Your place, notes, edits and name fixes stay. It can also only tell you about them, or not look at all.
+- It fetches only chapters that anyone can open. It respects a site's `robots.txt` and does not get around logins, paywalls or bot checks, so some sites do not work.
+
+![Checking the chapter list of a novel from a link](docs/link.png)
 
 ### Fixing names and words
 - Replace a wrong name or word everywhere in one novel, or in all novels, and see the changes before you save.
@@ -31,9 +36,11 @@ A fast novel reader for Windows, Mac and Linux. It opens EPUB and PDF books, fix
 
 ### Tidying up a novel
 - **Refine** finds the chapters of a book that has no table of contents. You check the list, correct it and save.
-- Give any novel a **cover**: your own picture, one from the book, or one that AI makes from the title and summary.
+- Give any novel a **cover**: your own picture, one from the book, or one that AI makes from the title and summary, with the title and author on it if you like.
 - Change the title, author and summary. AI can write the summary from the opening chapters.
 - **Remove watermarks** takes out lines such as "read it on ..." from one novel or all novels, also when they vary a little. The app suggests lines that look like watermarks, and shows every place before anything goes.
+
+![Choosing a cover or making one with AI](docs/cover.png)
 
 ### Translating and editing with AI
 - Translate, smooth out a rough machine translation, or give your own instruction, for selected paragraphs, a chapter, a range of chapters or the whole novel.
@@ -74,13 +81,15 @@ A fast novel reader for Windows, Mac and Linux. It opens EPUB and PDF books, fix
 - Pictures of scenes and characters, and a cover.
 - **Export** saves the novel as an EPUB.
 
+![The contents page of a novel, with its cover and chapters](docs/contents.png)
+
 ![The writing page with suggestions from the AI editor](docs/writer.png)
 
 ## Your files and privacy
 
 - Your original book files are never changed.
 - Books, notes and settings stay on your computer. Text is sent out only when you use an online AI tool, and then only the part you chose, with the names the app has collected for that novel. If you ask AI to find how a character looks, the app picks the passages that describe them and sends those. For a summary, it sends the opening chapters, about 14,000 characters.
-- Novels from a link are fetched straight from their site, one page at a time. Only chapters that anyone can open are fetched, and pages that a site closes to apps are left alone. Follow the rules of the site.
+- Novels from a link are fetched straight from their site, one page at a time. Follow the rules of the site.
 - In Be a Writer, the AI editor gets the paragraphs you ask about, the novel's title and your character list.
 - API keys are stored encrypted: with your Windows sign-in, with your Mac's keychain, or with the password store of your Linux desktop. A Linux system without a password store uses a file that only you can read.
 
@@ -111,7 +120,7 @@ For Linux on ARM, use the [.deb](https://github.com/LuciferG444/Tez-Reader/relea
 
 ## How to use it
 
-1. Click **Open book** and choose an EPUB, PDF or ZIP file.
+1. Click **Open book** and choose an EPUB, PDF or ZIP file, or click **From a link** for a novel on a website.
 2. Select any words to fix them, edit the paragraph, add a note, listen from there or use AI.
 3. Use the buttons at the top for chapters, search, names, notes, AI and appearance. **File**, **Settings** and **Help** are always in the top left corner.
 
@@ -151,6 +160,7 @@ In Be a Writer:
 ## Known limits
 
 - Scanned PDFs are pictures of pages. They can be read, but translation, word fixes and the narrator need real text.
+- Novels from a link were tested on stand-in websites made for testing, not yet on many real ones. A site with an unusual layout may not work.
 - PDFs with complex layouts, such as columns or tables, may not convert cleanly.
 - The Mac app was tested on GitHub's test Macs, where it opened a book and made speech with the natural voices. Nobody has used it on an everyday Mac yet, and the AI tools have not been tried there.
 - The Linux app was tested in an automatic test window, not on a real desktop.
@@ -202,6 +212,7 @@ The backend is Go. The interface is plain HTML, CSS and JavaScript, shown with [
 | --- | --- |
 | `epub/` | Opens books and exports edited copies |
 | `pdf/` | Turns a PDF into an EPUB |
+| `web/` | Gets novels and new chapters from a website |
 | `rules/` | Replaces words and names |
 | `ai/` | Talks to the AI tools |
 | `art/` | Keeps the pictures and writes the drawing requests |
