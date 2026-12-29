@@ -137,6 +137,7 @@ jobs:
 
           **New**
           - **Novels from a link:** paste the address of a novel's page and it becomes a book. New chapters are added as they come out. Only chapters open to everyone are fetched, and some sites do not allow apps.
+          - **Update novel:** give a novel that lacks chapters a newer file or a link, and the missing ones go to their right place. Your reading place, notes, name fixes and translations stay.
           - **Covers:** use your own picture, one from the book, or let AI make one.
           - **Contents page in Be a Writer:** open, add, rename, reorder and delete chapters in one place.
           - **App colors:** blue, green or red, in five shades from light to black. Click the round icon at the top right.
