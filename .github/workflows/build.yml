@@ -133,6 +133,16 @@ jobs:
       - run: |
           ls -l files
           cat > notes.md <<'N'
+          A fast novel reader for Windows, Mac and Linux: EPUB and PDF books, web novels from a link, name fixes across a whole novel, translation with your own AI tool, and offline reading aloud. [All features](https://github.com/LuciferG444/Tez-Reader#features)
+
+          **New**
+          - **Novels from a link:** paste the address of a novel's page and it becomes a book. New chapters are added as they come out. Only chapters open to everyone are fetched, and some sites do not allow apps.
+          - **Covers:** use your own picture, one from the book, or let AI make one.
+          - **Contents page in Be a Writer:** open, add, rename, reorder and delete chapters in one place.
+          - **Cleaner full screen:** the options hide while you read or write. Move the mouse to the top to get them back.
+
+          **Which file to download**
+
           | Computer | File |
           | --- | --- |
           | Windows 10 or 11 | **TezReader-Windows-Setup.exe**, or TezReader-Windows.exe to run it without installing |
