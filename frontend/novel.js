@@ -33,7 +33,8 @@ function drawNovel () {
     h('p', { className: 'n-facts' }, h('span', { className: 'st ' + st }, STATUS.find(s => s[0] === st)[1]), h('span', {}, started ? `Chapter ${(many ? Math.max(now, 0) + 1 : b.progress.ch + 1).toLocaleString()} of ${(many ? toc.length : b.chapters).toLocaleString()}, ${p}%` : plural(many ? toc.length : b.chapters, 'chapter')), b.rating > 0 && stars(b.rating)),
     started && h('span', { className: 'bar2' }, h('i', { style: `width:${p}%` })),
     h('div', { className: 'acts' }, h('button', { id: 'n-go', className: 'main', onclick: () => readAt() }, started ? 'Continue reading' : 'Start reading'), started && h('button', { onclick: () => readAt({ ch: 0 }) }, 'Read from the start'), h('button', { onclick: () => shelfDetails(b.id) }, 'Edit details'), h('button', { onclick: () => refineBox(b.id) }, 'Refine')),
-    summaryBox(v), b.note && h('div', { className: 'n-note' }, h('h2', {}, 'Your notes'), h('p', {}, b.note)))), chapterList(v, toc, now))
+    v.web && h('div', { id: 'n-web' }), summaryBox(v), b.note && h('div', { className: 'n-note' }, h('h2', {}, 'Your notes'), h('p', {}, b.note)))), chapterList(v, toc, now))
+  drawWebLine()
 }
 function summaryBox (v) {
   const text = h('div', { className: 'n-sum' }, (v.summary || '').split(/\n+/).filter(Boolean).map(t => h('p', {}, t))); const more = h('button', { className: 'link', hidden: true, 'aria-expanded': 'false', onclick: () => { const all = text.classList.toggle('all'); more.textContent = all ? 'Show less' : 'Show all'; more.setAttribute('aria-expanded', all) } }, 'Show all')
