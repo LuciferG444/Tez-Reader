@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Tez Reader
+GenericName=Novel reader
+Comment=Fast EPUB and PDF novel reader with AI translation
+Exec=tez-reader %f
+Icon=tez-reader
+Terminal=false
+Categories=Office;Viewer;Literature;
+Keywords=epub;ebook;novel;pdf;reader;
+MimeType=application/epub+zip;application/pdf;
+StartupWMClass=tez-reader
