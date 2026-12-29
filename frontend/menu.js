@@ -20,7 +20,7 @@ const GUIDE = [
   ['Notes and bookmarks', 'Select words and choose Note, or use the bookmark sign at the top.'],
   ['Write your own', 'Choose File, then Be a Writer.'],
   ['Give a novel a cover', 'Choose Cover with the three dots on the novel. Use your own picture, or let AI make one.'],
-  ['Read in full screen', 'Press F11. The options hide while you read or write. Move the mouse to the top or scroll up, then click the small arrow to get them back.'],
+  ['Read in full screen', 'Press F11. The options hide while you read or write. Move the mouse to the top or scroll up, then click the small bar in the middle to get them back.'],
   ['Take a novel elsewhere', 'Choose File, then Export. You get a new EPUB with your changes, translations and pictures.']
 ]
 const guideBox = () => dialog(true, h('h2', {}, 'How to use Tez Reader'), h('div', { className: 'guide' }, GUIDE.flatMap(([t, d]) => [h('h3', {}, t), h('p', {}, d)])), h('div', { className: 'acts' }, h('button', { className: 'main', onclick: () => $('#dlg').close() }, 'Close'), h('button', { onclick: keysBox }, 'Keyboard shortcuts')))
