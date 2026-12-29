@@ -1,7 +1,7 @@
 'use strict'
 /* File, Settings and Help, the same on every screen. */
 const KEYS = [
-  ['Anywhere', [['Ctrl+O', 'Open a book'], ['F1', 'This list'], ['F11', 'Full screen']]],
+  ['Anywhere', [['Ctrl+O', 'Open a book'], ['F1', 'This list'], ['F11', 'Full screen'], ['F10', 'Show the options while in full screen']]],
   ['Reading', [['← → Space', 'Turn the page'], ['Ctrl+← Ctrl+→', 'Previous or next chapter'], ['O', 'Switch between the original and your translated or edited text'], ['Ctrl+F', 'Search'], ['Ctrl++ Ctrl+-', 'Larger or smaller text'], ['C', 'Chapters'], ['H', "The novel's page, with its cover and summary"], ['B', 'Bookmark this place'], ['M', 'Bookmarks and notes'], ['N', 'Names and words'], ['A', 'AI'], ['I', 'Pictures'], ['Esc', 'Close a panel, or go back to the library']]],
   ['Narrator', [['L', 'Listen or pause'], ['S', 'Skip one paragraph'], ['W', 'Back one paragraph']]],
   ['Be a Writer', [['Ctrl+B Ctrl+I Ctrl+U', 'Bold, italics, underline'], ['Ctrl+Shift+N', 'Footnote'], ['Ctrl+F', 'Find and replace'], ['Ctrl+Z Ctrl+Y', 'Undo or redo'], ['F9', 'Focus on the page']]]
@@ -18,6 +18,8 @@ const GUIDE = [
   ['Listen', 'Press Listen. The narrator reads the text on the page, original or translated, with a voice for its language. Voices has more to choose from.'],
   ['Notes and bookmarks', 'Select words and choose Note, or use the bookmark sign at the top.'],
   ['Write your own', 'Choose File, then Be a Writer.'],
+  ['Give a novel a cover', 'Choose Cover with the three dots on the novel. Use your own picture, or let AI make one.'],
+  ['Read in full screen', 'Press F11. The options hide while you read or write. Move the mouse to the top or scroll up, then click the small arrow to get them back.'],
   ['Take a novel elsewhere', 'Choose File, then Export. You get a new EPUB with your changes, translations and pictures.']
 ]
 const guideBox = () => dialog(true, h('h2', {}, 'How to use Tez Reader'), h('div', { className: 'guide' }, GUIDE.flatMap(([t, d]) => [h('h3', {}, t), h('p', {}, d)])), h('div', { className: 'acts' }, h('button', { className: 'main', onclick: () => $('#dlg').close() }, 'Close'), h('button', { onclick: keysBox }, 'Keyboard shortcuts')))
@@ -31,6 +33,8 @@ async function fileMenu () {
     (book || nv || inWriter) && ['Library', run(library)],
     book && !inWriter && ['Page of this novel', toNovel, 'H'],
     (!inWriter || W) && [W ? 'My novels' : 'Be a Writer', W ? run(wHome) : run(async () => { await library(); await enterWriter() })], '',
+    W && !wOnToc() && ['Contents page of this novel', run(() => wContents())],
+    W && ['Cover…', () => writerCover(W)],
     W && ['Export as EPUB…', () => $('#w-export').click()],
     ...!inWriter && (book || nv) ? ['This novel', ...novelItems((book || nv.book).id), ''] : [],
     ['Library folder…', folderBox], '',
