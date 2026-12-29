@@ -21,6 +21,7 @@ const GUIDE = [
   ['Write your own', 'Choose File, then Be a Writer.'],
   ['Give a novel a cover', 'Choose Cover with the three dots on the novel. Use your own picture, or let AI make one.'],
   ['Read in full screen', 'Press F11. The options hide while you read or write. Move the mouse to the top or scroll up, then click the small bar in the middle to get them back.'],
+  ['Change the colors', 'Click the small round icon at the top, or choose Settings, then Theme. Pick blue, green or red, and light or dark. It changes the whole app.'],
   ['Take a novel elsewhere', 'Choose File, then Export. You get a new EPUB with your changes, translations and pictures.']
 ]
 const guideBox = () => dialog(true, h('h2', {}, 'How to use Tez Reader'), h('div', { className: 'guide' }, GUIDE.flatMap(([t, d]) => [h('h3', {}, t), h('p', {}, d)])), h('div', { className: 'acts' }, h('button', { className: 'main', onclick: () => $('#dlg').close() }, 'Close'), h('button', { onclick: keysBox }, 'Keyboard shortcuts')))
@@ -44,8 +45,10 @@ async function fileMenu () {
     window.runtime && [MAC ? 'Quit' : 'Exit', run(async () => { await flush(); await wFlush(); window.runtime.Quit() })]
   ]
 }
+const appearance = () => W || inWriter ? pageLook() : book && !$('#reader').hidden ? panel === 'look' || openPanel('look') : libLook()
 const settingsMenu = () => [
-  ['Appearance…', () => W || inWriter ? pageLook() : book ? panel === 'look' || openPanel('look') : libLook()],
+  ['Theme…', () => popMenu($('#menu').children[1], tintItems(appearance))],
+  ['Appearance…', appearance],
   ['Voices…', () => book && !inWriter ? panel === 'voice' || openPanel('voice') : libVoice()],
   ['AI tools…', () => aiSetup()],
   ['Word and name fixes…', () => book && !inWriter ? panel === 'names' || openPanel('names') : libNames()],
@@ -59,7 +62,7 @@ const MENUS = [['File', fileMenu], ['Settings', settingsMenu], ['Help', helpMenu
 let menuOpen = -1 // a menu of the bar, or 99 for one that belongs to a button
 let menuBtn = null
 const tidy = l => l.filter(x => x === '' || x).filter((x, k, a) => x !== '' || k > 0 && a[k - 1] !== '' && k < a.length - 1)
-const dropDown = (name, l) => h('div', { id: 'drop', role: 'menu', 'aria-label': name }, l.map(x => x === '' ? h('hr') : typeof x === 'string' ? h('small', {}, x) : h('button', { role: 'menuitem', onclick: () => { closeMenu(); x[1]() } }, h('span', {}, x[0]), x[2] && h('kbd', {}, keyName(x[2])))))
+const dropDown = (name, l) => h('div', { id: 'drop', role: 'menu', 'aria-label': name }, l.map(x => x === '' ? h('hr') : typeof x === 'string' ? h('small', {}, x) : h('button', { role: x[3] ? 'menuitemradio' : 'menuitem', 'aria-checked': x[3] ? String(!!x[4]) : null, onclick: () => { closeMenu(); x[1]() } }, h('span', {}, x[3], x[0]), x[4] && h('span', { className: 'tick', 'aria-hidden': 'true' }, '✓'), x[2] && h('kbd', {}, keyName(x[2])))))
 function popMenu (b, items) {
   const again = menuBtn === b && menuOpen === 99; closeMenu(); if (again) return
   menuOpen = 99; menuBtn = b; const d = dropDown('Options', tidy(items)); d.className = 'pop'; document.body.append(d)
