@@ -41,10 +41,10 @@ function onScreen () {
 const artReq = tool => ({ b: book.id, who: artWhat === 'who' ? artWho.trim() : '', ch: artWhat === 'who' ? ch : artCh, blocks: artBlocks || [], extra: artExtra, style: art.style, shape: ui.artShape || 'tall', tool })
 // The choices that are the same for every picture.
 const artTool = ts => ui.artTool || (ts.find(t => DRAWERS.includes(t.id) && t.kind === 'cli' && t.found) || { id: 'manual' }).id
-function artFields (album, can, tool, extra, setExtra, again) {
+function artFields (album, can, tool, extra, setExtra, again, cover) {
   return [field('Style', h('select', { onchange: e => { album.style = e.target.value } }, !album.style && h('option', { value: '', selected: true }, 'Let the AI choose'), Object.entries(STYLES).map(([n, s]) => h('option', { value: s, selected: s === album.style }, n)), album.style && h('option', { value: '' }, 'Let the AI choose'))),
-    h('div', { className: 'f' }, h('span', {}, 'Shape')), seg([['tall', 'Tall'], ['wide', 'Wide'], ['square', 'Square']], ui.artShape || 'tall', v => { ui.artShape = v; saveUI() }),
-    field('Anything else (optional)', h('textarea', { value: extra, placeholder: 'Example: at night, seen from behind', oninput: e => setExtra(e.target.value) })),
+    ...cover ? [] : [h('div', { className: 'f' }, h('span', {}, 'Shape')), seg([['tall', 'Tall'], ['wide', 'Wide'], ['square', 'Square']], ui.artShape || 'tall', v => { ui.artShape = v; saveUI() })],
+    field(cover ? 'What it should show (optional)' : 'Anything else (optional)', h('textarea', { value: extra, placeholder: cover ? 'Example: a girl with a red umbrella in front of a city of towers' : 'Example: at night, seen from behind', oninput: e => setExtra(e.target.value) })),
     field('Made by', h('select', { onchange: e => { ui.artTool = e.target.value; saveUI(); again() } }, can.map(t => h('option', { value: t.id, selected: t.id === tool }, t.name + (t.kind === 'cli' && !t.found ? ' (not installed)' : ''))), h('option', { value: 'manual', selected: tool === 'manual' }, 'Any chat app (copy and paste)')))]
 }
 const artCost = cur => h('p', { className: 'note' }, cur.kind === 'api' ? 'This is charged to your API account.' : `Uses your ${cur.id === 'codex' ? 'ChatGPT' : 'Google'} plan. Pictures use up a plan's limit faster than text.`)
@@ -107,7 +107,7 @@ document.addEventListener('paste', e => {
 })
 
 /* ---------- progress ---------- */
-function artTime () { const e = $('#art-time'); if (e) e.textContent = artJob?.status === 'drawing' ? `Drawing, ${Math.max(0, Math.round((Date.now() - artJob.started) / 1000))} seconds. You can keep reading.` : '' }
+function artTime () { for (const e of document.querySelectorAll('#art-time,.art-time')) e.textContent = artJob?.status === 'drawing' ? `Drawing, ${Math.max(0, Math.round((Date.now() - artJob.started) / 1000))} seconds. You can keep ${W ? 'writing' : 'reading'}.` : '' }
 const artPoll = run(async () => {
   clearTimeout(artT)
   const was = artJob?.status; artJob = await api('art/job'); if (!artJob) return
@@ -115,6 +115,7 @@ const artPoll = run(async () => {
   if (artJob.status === 'drawing') { artT = setTimeout(artPoll, 1000); return }
   if (was !== 'drawing' || artSeen === artJob.id) return
   artSeen = artJob.id
+  if (coverWait) { const f = coverWait; coverWait = null; return f(artJob) }
   if (W && W.id === artJob.book) return wArtDone(artJob)
   if (book?.id !== artJob.book) { if (artJob.status === 'done') toast('Your picture is ready. Open the novel, then Pictures.'); return }
   if (artJob.status === 'done') { setArt(await api('art?b=' + book.id)); if (editing || $('#dlg').open || document.activeElement?.matches('textarea,input')) toast('Your picture is ready in Pictures.'); else picBox(artJob.picture); return }
