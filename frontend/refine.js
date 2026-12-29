@@ -3,13 +3,14 @@
    websites added, and translations that are not wanted. */
 const novelItems = id => [
   ['Edit details…', () => shelfDetails(id)], ['Cover…', () => bookCover(id)], ['Refine…', () => refineBox(id)], ['Remove watermarks…', () => cutBox({}, id)], ['Remove translation…', () => dropBox(id)], '',
+  ...webOf(id) ? [['Check for new chapters', () => webGet(id)], ['Change the link…', () => webMove(id)], ''] : [],
   ['Export as EPUB…', () => exportBook(id)], ["Open the novel's folder", run(() => api('folder/show', { b: id }))], '',
   ['Remove from library', run(async () => { if (book || nv) { await flush(); await library() } await api('remove', { b: id }); await refreshShelf(); toast('Removed from the shelf. Its folder is kept, so opening the novel again brings everything back.') })]
 ]
 // novelChanged shows a change wherever the novel is on screen.
 async function novelChanged (id, v) {
   if (book?.id === id) {
-    v ||= await api('open', { id }); names = v; book = { ...v.book, progress: book.progress }; toc = orig ? v.raw : v.toc; fixes = v.fixes; edited = new Set(v.edited)
+    v ||= await api('open', { id }); names = v; book = { ...v.book, web: v.web, progress: book.progress }; toc = orig ? v.raw : v.toc; fixes = v.fixes; edited = new Set(v.edited)
     changed(); await reload(); await refreshToc(); if (panel) drawPanel()
   } else if (nv?.book.id === id) novelPage(v || await api('open', { id }), nvOrig)
   else if (!$('#library').hidden) await refreshShelf()
