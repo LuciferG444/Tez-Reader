@@ -96,6 +96,7 @@ func main() {
 	}
 	s.Show = showFolder
 	s.CopyAll()
+	s.StartWeb(15 * time.Second)
 	s.Browse = func(u string) { runtime.BrowserOpenURL(ctx, u) }
 	open := func(p string) {
 		if p != "" {
