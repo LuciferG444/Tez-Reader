@@ -12,6 +12,7 @@ const keysBox = () => {
 }
 const GUIDE = [
   ['Open a novel', 'Choose File, then Open book, or drop a file on the window. EPUB, PDF and ZIP files work. The library keeps its own copy.'],
+  ['Get a novel from a website', "Choose File, then Novel from a link, and paste the address of the novel's page. New chapters are added later without touching your place, notes or changes."],
   ['Fix a wrong name', 'Select the word in the text and choose Fix word. You can change it in this novel or in all of them.'],
   ['Tidy up a novel', 'On its page, or with the three dots on its cover, choose Refine to find missing chapters and to change the title, cover and summary. Remove watermarks takes out lines that websites add.'],
   ['Translate', 'Open AI, choose your tool and language, then this chapter or the whole novel. To see the text from before, use the Original button at the top. To take a translation out again, use Remove translation in the AI panel.'],
@@ -23,12 +24,14 @@ const GUIDE = [
   ['Take a novel elsewhere', 'Choose File, then Export. You get a new EPUB with your changes, translations and pictures.']
 ]
 const guideBox = () => dialog(true, h('h2', {}, 'How to use Tez Reader'), h('div', { className: 'guide' }, GUIDE.flatMap(([t, d]) => [h('h3', {}, t), h('p', {}, d)])), h('div', { className: 'acts' }, h('button', { className: 'main', onclick: () => $('#dlg').close() }, 'Close'), h('button', { onclick: keysBox }, 'Keyboard shortcuts')))
-const aboutBox = () => dialog(false, h('h2', {}, 'Tez Reader'), h('p', {}, 'A fast novel reader with word fixes, AI translation, an offline narrator and a place to write.'), h('p', { className: 'note' }, `Your novels stay on this ${PC}. Text is sent out only when you use an online AI tool.`), h('div', { className: 'acts' }, h('button', { className: 'main', onclick: () => $('#dlg').close() }, 'Close')))
+const aboutBox = () => dialog(false, h('h2', {}, 'Tez Reader'), h('p', {}, 'A fast novel reader with word fixes, AI translation, an offline narrator and a place to write.'), h('p', { className: 'note' }, `Your novels stay on this ${PC}. Text is sent out only when you use an online AI tool. Novels from a link are fetched straight from their site.`), h('div', { className: 'acts' }, h('button', { className: 'main', onclick: () => $('#dlg').close() }, 'Close')))
 
 async function fileMenu () {
-  const recent = (await api('library')).filter(b => b.id !== (book || nv?.book)?.id).sort((a, b) => b.opened - a.opened).slice(0, 5)
+  const all = await api('library'); const recent = all.filter(b => b.id !== (book || nv?.book)?.id).sort((a, b) => b.opened - a.opened).slice(0, 5)
   return [
     ['Open book…', pick, 'Ctrl+O'],
+    ['Novel from a link…', () => linkBox()],
+    webHas(all) && ['Check for new chapters', webAll],
     ...recent.length ? ['Open recent', ...recent.map(b => [b.title, run(async () => { await flush(); await openBook({ id: b.id }) })])] : [], '',
     (book || nv || inWriter) && ['Library', run(library)],
     book && !inWriter && ['Page of this novel', toNovel, 'H'],
@@ -46,6 +49,7 @@ const settingsMenu = () => [
   ['Voices…', () => book && !inWriter ? panel === 'voice' || openPanel('voice') : libVoice()],
   ['AI tools…', () => aiSetup()],
   ['Word and name fixes…', () => book && !inWriter ? panel === 'names' || openPanel('names') : libNames()],
+  ['New chapters…', webMode],
   ['Library folder…', folderBox], '',
   ['Full screen', fullscreen, 'F11']
 ]
