@@ -630,6 +630,7 @@ const icon = d => { const s = document.createElementNS('http://www.w3.org/2000/s
 const winButton = (label, title, d, onclick, cls = '') => h('button', { className: 'quiet ' + cls, 'aria-label': label, title, onclick }, icon(d))
 let full = false
 function drawWin () {
+  if (full || document.body.dataset.deep) fullLook()
   const r = window.runtime; if (!r) return
   const bar = full && !MAC // a Mac shows its own title bar at the top edge
   for (const w of document.querySelectorAll('.win')) {
