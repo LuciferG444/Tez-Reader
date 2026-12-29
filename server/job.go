@@ -339,6 +339,7 @@ func (s *Server) Stop() {
 	s.Voice.Stop()
 	s.stopDrawing()
 	s.stopEdit()
+	s.stopWeb()
 	defer s.copies.Wait()
 	_ = s.controlJob("cancel")
 	s.jobMu.Lock()
