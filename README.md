@@ -2,6 +2,8 @@
 
 A fast novel reader for Windows, Mac and Linux. It opens EPUB and PDF books, fixes wrong names and words across a whole novel, translates chapters with the AI tool you already use, and reads aloud offline. It also has a separate place to write your own novels.
 
+**Download:** [Windows](https://github.com/LuciferG444/Tez-Reader/releases/latest/download/TezReader-Windows-Setup.exe) · [Mac](https://github.com/LuciferG444/Tez-Reader/releases/latest/download/TezReader-Mac.dmg) · [Linux (.deb)](https://github.com/LuciferG444/Tez-Reader/releases/latest/download/TezReader-Linux-x86_64.deb) · [Linux (.tar.gz)](https://github.com/LuciferG444/Tez-Reader/releases/latest/download/TezReader-Linux-x86_64.tar.gz). See [Install](#install) for the first start.
+
 ![Reading a novel with the chapter list and notes open](docs/reading.png)
 
 ## Features
@@ -78,14 +80,14 @@ A fast novel reader for Windows, Mac and Linux. It opens EPUB and PDF books, fix
 
 ## Install
 
-Download the file for your computer from [Releases](https://github.com/LuciferG444/Tez-Reader/releases/latest).
+Download the file for your computer. All of them are on the [Releases](https://github.com/LuciferG444/Tez-Reader/releases/latest) page.
 
 | Computer | File |
 | --- | --- |
-| Windows 10 or 11 | `TezReader-Windows-Setup.exe`, or `TezReader-Windows.exe` to run it without installing |
-| Mac with macOS 13 or later, Apple or Intel | `TezReader-Mac.dmg` |
-| Ubuntu, Debian, Mint | `TezReader-Linux-x86_64.deb` |
-| Fedora, Arch and others | `TezReader-Linux-x86_64.tar.gz` |
+| Windows 10 or 11 | [TezReader-Windows-Setup.exe](https://github.com/LuciferG444/Tez-Reader/releases/latest/download/TezReader-Windows-Setup.exe), or [TezReader-Windows.exe](https://github.com/LuciferG444/Tez-Reader/releases/latest/download/TezReader-Windows.exe) to run it without installing |
+| Mac with macOS 13 or later, Apple or Intel | [TezReader-Mac.dmg](https://github.com/LuciferG444/Tez-Reader/releases/latest/download/TezReader-Mac.dmg) |
+| Ubuntu, Debian, Mint | [TezReader-Linux-x86_64.deb](https://github.com/LuciferG444/Tez-Reader/releases/latest/download/TezReader-Linux-x86_64.deb) |
+| Fedora, Arch and others | [TezReader-Linux-x86_64.tar.gz](https://github.com/LuciferG444/Tez-Reader/releases/latest/download/TezReader-Linux-x86_64.tar.gz) |
 
 **Windows** may show "Windows protected your PC" because the app is not signed. Click **More info**, then **Run anyway**.
 
@@ -99,7 +101,7 @@ sudo apt install ./TezReader-Linux-x86_64.deb
 
 **Other Linux systems:** unpack the `.tar.gz` and run `./install.sh` in its folder. It tells you if WebKitGTK 4.1 is missing. `./install.sh remove` removes the app.
 
-For Linux on ARM, choose the files that end in `aarch64`.
+For Linux on ARM, use the [.deb](https://github.com/LuciferG444/Tez-Reader/releases/latest/download/TezReader-Linux-aarch64.deb) or [.tar.gz](https://github.com/LuciferG444/Tez-Reader/releases/latest/download/TezReader-Linux-aarch64.tar.gz) for `aarch64`.
 
 ## How to use it
 
@@ -185,7 +187,7 @@ go run ./cmd/devserver -data ./tmp-data
 
 `TestSpeak` runs only when `TEZ_VOICE` is set to a folder. It downloads the voices there, about 360 MB, if they are missing.
 
-## How the code is organised
+## How the code is organized
 
 The backend is Go. The interface is plain HTML, CSS and JavaScript, shown with [Wails](https://wails.io) in the system's own web view: WebView2 on Windows, WebKit on Mac and WebKitGTK on Linux. Files ending in `_windows.go`, `_darwin.go`, `_linux.go` and `_other.go`, and `frontend/os.js`, hold what differs between them.
 
@@ -214,9 +216,9 @@ Settings and voices are kept in `%APPDATA%\TezReader` on Windows, `~/Library/App
 
 Questions, problems or ideas: [luciferg.dev@gmail.com](mailto:luciferg.dev@gmail.com)
 
-## Licence and credits
+## License and credits
 
-Tez Reader is released under the [MIT licence](LICENSE). The libraries it uses keep their own licences, listed in [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt). The main ones:
+Tez Reader is released under the [MIT license](LICENSE). The libraries it uses keep their own licenses, listed in [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt). The main ones:
 
 - [Wails](https://github.com/wailsapp/wails), MIT
 - [PDFium](https://pdfium.googlesource.com/pdfium/), Apache 2.0, through [go-pdfium](https://github.com/klippa-app/go-pdfium), MIT
@@ -227,4 +229,4 @@ The offline voices are not part of this repository. The app downloads them when 
 - [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) voices, Apache 2.0
 - [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) speech engine, Apache 2.0. Its build includes [espeak-ng](https://github.com/espeak-ng/espeak-ng), GPL 3
 
-The screenshots show *Moby-Dick* by Herman Melville, which is in the public domain.
+The screenshots of the reader show *Moby-Dick* by Herman Melville, which is in the public domain.
