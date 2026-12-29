@@ -37,6 +37,7 @@ A fast novel reader for Windows, Mac and Linux. It opens EPUB and PDF books, get
 ![Previewing a name change across a whole novel](docs/fix-name.png)
 
 ### Tidying up a novel
+- **Update** completes a novel that lacks chapters. Give it a newer file or a link, check which chapters are new, and they go to their right place. Your reading place, notes, name fixes and translations stay, and an update from a file can be taken back.
 - **Refine** finds the chapters of a book that has no table of contents. You check the list, correct it and save.
 - Give any novel a **cover**: your own picture, one from the book, or one that AI makes from the title and summary, with the title and author on it if you like.
 - Change the title, author and summary. AI can write the summary from the opening chapters.
