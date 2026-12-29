@@ -9,7 +9,7 @@ async function wContents () {
 function wDrawToc () {
   const n = W; const l = live(); const gone = n.chapters.filter(c => c.deleted); const last = l.find(c => c.id === n.last)
   const body = $('#t-body'); const top = body.scrollTop
-  $('#t-title').textContent = n.title; $('#t-look').textContent = ui.wNight ? 'Day' : 'Night'
+  $('#t-title').textContent = n.title
   const set = f => run(async () => { W = await f(); wDrawToc() })
   const put = (id, before) => set(() => { const o = n.chapters.map(c => c.id).filter(x => x !== id); o.splice(before ? o.indexOf(before) : o.length, 0, id); return api('w/order', { w: n.id, order: o }) })()
   const add = after => run(() => addCh(after))()
@@ -46,4 +46,3 @@ function wDrawToc () {
   body.scrollTop = top
 }
 $('#t-back').onclick = run(wHome)
-$('#t-look').onclick = () => { ui.wNight = !ui.wNight; saveUI(); wLook(); wDrawToc() }
