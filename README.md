@@ -1,8 +1,10 @@
 # Tez Reader
 
-A fast novel reader for Windows, Mac and Linux. It opens EPUB and PDF books, gets web novels from a link and adds their new chapters, fixes wrong names and words across a whole novel, translates with the AI tool you already use, and reads aloud offline. It also has a separate place to write your own novels.
+Tez Reader is a fast, free and open-source EPUB reader for Windows, Mac and Linux, made for novels. It opens EPUB and PDF books, gets web novels from a link and adds their new chapters, fixes wrong names and words across a whole novel, translates with the AI tool you already use, and reads aloud offline. It also has a separate place to write your own novels.
 
 **Download:** [Windows](https://github.com/LuciferG444/Tez-Reader/releases/latest/download/TezReader-Windows-Setup.exe) · [Mac](https://github.com/LuciferG444/Tez-Reader/releases/latest/download/TezReader-Mac.dmg) · [Linux (.deb)](https://github.com/LuciferG444/Tez-Reader/releases/latest/download/TezReader-Linux-x86_64.deb) · [Linux (.tar.gz)](https://github.com/LuciferG444/Tez-Reader/releases/latest/download/TezReader-Linux-x86_64.tar.gz). See [Install](#install) for the first start.
+
+**Other editions:** [Tezroid](https://github.com/LuciferG444/Tezroid) for Android, and [Tez Reader - Native](https://github.com/LuciferG444/Tez-Reader--Native) for Windows without a web view.
 
 ![Reading a novel with the chapter list and notes open](docs/reading.png)
 
