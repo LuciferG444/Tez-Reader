@@ -16,7 +16,7 @@ A fast novel reader for Windows, Mac and Linux. It opens EPUB and PDF books, fix
 - Each novel has its own page with the cover, a summary and its chapters. **Continue reading** goes to where you stopped.
 - Scroll, or turn pages with one or two pages side by side.
 - Five themes (Light, Sepia, Gray, Dark, Black), any background and text color, six fonts, and your own text size, line spacing and width.
-- In **full screen** the options hide while you read or write. Move the mouse to the top or scroll up, and a small arrow brings them back.
+- In **full screen** the options hide while you read or write. Move the mouse to the top or scroll up, and a small bar in the top middle brings them back.
 - Search inside a novel, bookmarks, notes on selected words and notes for a whole chapter.
 
 ![Two pages side by side in the dark theme](docs/pages-dark.png)
