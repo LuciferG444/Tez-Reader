@@ -42,7 +42,7 @@ type job struct {
 	st     jobState
 	cancel context.CancelFunc
 	left   []int
-	wg     sync.WaitGroup
+	wg     *sync.WaitGroup // of the latest run
 }
 
 const groupSize = 9000
@@ -95,7 +95,9 @@ func (s *Server) run(j *job) {
 	ctx, cancel := context.WithCancel(context.Background())
 	j.mu.Lock()
 	j.st.Status, j.st.Error, j.st.Tool, j.st.Started = "running", "", cfg.Provider, time.Now().UnixMilli()
-	j.cancel = cancel
+	// A group of its own: the end of the last run may still be waiting on the old one.
+	wg := &sync.WaitGroup{}
+	j.cancel, j.wg = cancel, wg
 	j.mu.Unlock()
 	queue := make(chan int)
 	var failOnce sync.Once
@@ -110,9 +112,9 @@ func (s *Server) run(j *job) {
 		})
 	}
 	for range workers {
-		j.wg.Add(1)
+		wg.Add(1)
 		go func() {
-			defer j.wg.Done()
+			defer wg.Done()
 			for ch := range queue {
 				if err := s.doChapter(ctx, j, cfg, ch); err != nil {
 					if ctx.Err() == nil {
@@ -135,9 +137,9 @@ func (s *Server) run(j *job) {
 	j.mu.Lock()
 	todo := append([]int{}, j.left...)
 	j.mu.Unlock()
-	j.wg.Add(1)
+	wg.Add(1)
 	go func() {
-		defer j.wg.Done()
+		defer wg.Done()
 		defer close(queue)
 		for _, ch := range todo {
 			select {
@@ -148,7 +150,7 @@ func (s *Server) run(j *job) {
 		}
 	}()
 	go func() {
-		j.wg.Wait()
+		wg.Wait()
 		cancel()
 		j.mu.Lock()
 		if j.st.Status == "running" && len(j.left) == 0 {
@@ -321,8 +323,9 @@ func (s *Server) controlJob(act string) error {
 		j.st.Status = "cancelled"
 		j.cancel()
 	case act == "resume" && st == "paused":
+		wg := j.wg
 		j.mu.Unlock()
-		j.wg.Wait() // parts still stopping
+		wg.Wait() // parts still stopping
 		s.run(j)
 		return nil
 	}
@@ -342,6 +345,9 @@ func (s *Server) Stop() {
 	j := s.job
 	s.jobMu.Unlock()
 	if j != nil {
-		j.wg.Wait()
+		j.mu.Lock()
+		wg := j.wg
+		j.mu.Unlock()
+		wg.Wait()
 	}
 }

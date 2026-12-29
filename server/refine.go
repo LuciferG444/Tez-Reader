@@ -19,6 +19,7 @@ import (
 
 	xdraw "golang.org/x/image/draw"
 
+	"tezreader/art"
 	"tezreader/epub"
 	"tezreader/rules"
 	"tezreader/store"
@@ -491,12 +492,26 @@ func (s *Server) refineRoutes() {
 		Book string `json:"b"`
 		Data []byte `json:"data"`
 		Path string `json:"path"`
+		Art  string `json:"art"` // one of the novel's own pictures
 	}) (any, error) {
 		b, err := s.book(v.Book)
 		if err != nil {
 			return nil, err
 		}
-		if v.Path != "" {
+		if v.Art != "" {
+			dir := s.St.BookDir(b.ID)
+			if v.Data, err = os.ReadFile(art.Path(dir, v.Art)); err != nil {
+				return nil, errors.New("this picture was deleted")
+			}
+			if a, err := art.Load(dir); err == nil {
+				for _, p := range a.Pictures {
+					if p.ID == v.Art && !p.Kept {
+						p.Kept, p.Placed = true, false
+						_, _ = art.Update(dir, p)
+					}
+				}
+			}
+		} else if v.Path != "" {
 			if _, img := epub.SafeImage(v.Path); !img {
 				return nil, errors.New("that is not a picture")
 			}

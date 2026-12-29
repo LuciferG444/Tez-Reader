@@ -26,6 +26,8 @@ type drawReq struct {
 	Style  string `json:"style"`
 	Shape  string `json:"shape"`
 	Tool   string `json:"tool"`
+	Cover  bool   `json:"cover"` // the front cover, from what the novel is about
+	Words  bool   `json:"words"` // with cover: write the title on it
 	Scene  string `json:"scene"` // the words themselves, from the writing area
 }
 
@@ -103,7 +105,14 @@ func (s *Server) drawing(v drawReq) (ai.Drawing, art.Picture, string, error) {
 	if v.Ch < 0 || v.Ch >= len(text) {
 		return fail(errors.New("that chapter does not exist"))
 	}
-	if v.Who == "" && strings.TrimSpace(v.Scene) != "" {
+	if v.Cover {
+		pic = art.Picture{Caption: "Cover", Tool: v.Tool}
+		r.Cover, r.Words, r.Who, v.Who = true, v.Words, "", ""
+		r.By, r.Scene = s.aboutNovel(v.Book)
+		if strings.TrimSpace(r.Scene) == "" {
+			r.Scene = opening(text, 2500)
+		}
+	} else if v.Who == "" && strings.TrimSpace(v.Scene) != "" {
 		r.Scene = v.Scene
 	} else if v.Who == "" {
 		var l []string
@@ -140,6 +149,46 @@ func (s *Server) drawing(v drawReq) (ai.Drawing, art.Picture, string, error) {
 	}
 	d.Prompt = art.Prompt(r)
 	return d, pic, dir, nil
+}
+
+// aboutNovel is the author and the summary of a novel, read or written here.
+func (s *Server) aboutNovel(id string) (author, about string) {
+	if write.ValidID(id) {
+		n, _ := s.Desk.Get(id)
+		return n.Author, n.About
+	}
+	b, err := s.book(id)
+	if err != nil {
+		return "", ""
+	}
+	return b.Author, b.About
+}
+
+// opening is the first story text of a novel. Short parts in front, such as a
+// title page, are left out when there is more.
+func opening(text [][]string, limit int) string {
+	start := 0
+	for i, ch := range text {
+		n := 0
+		for _, p := range ch {
+			n += len([]rune(p))
+		}
+		if i < 12 && n > 1500 {
+			start = i
+			break
+		}
+	}
+	var l []string
+	n := 0
+	for _, ch := range text[min(start, len(text)):] {
+		for _, p := range ch {
+			if t := epub.Squash(epub.Plain(p)); t != "" && n < limit {
+				l = append(l, t)
+				n += len([]rune(t))
+			}
+		}
+	}
+	return strings.Join(l, "\n")
 }
 
 var looksRE = regexp.MustCompile(`(?i)\b(hair|eyes?|face|skin|tall|short|slim|slender|thin|muscular|beautiful|handsome|pretty|robes?|dress|dressed|wore|wearing|clothes|cloak|armou?r|uniform|scar|beard|old man|young|years old|looked like|appearance|figure|lips|horns?|wings?|ears?|tail)\b`)
