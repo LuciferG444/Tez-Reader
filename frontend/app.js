@@ -1,16 +1,17 @@
 'use strict'
 const LANGS = ['English', 'Hindi', 'Hinglish (Hindi in Latin letters)', 'Spanish', 'French', 'German', 'Portuguese', 'Indonesian', 'Vietnamese', 'Bengali', 'Tamil', 'Telugu', 'Marathi', 'Urdu', 'Arabic', 'Russian', 'Japanese', 'Korean', 'Chinese']
 const THEMES = [['light', 'Light'], ['sepia', 'Sepia'], ['gray', 'Gray'], ['dark', 'Dark'], ['black', 'Black']]
+const COLORS = [['blue', 'Blue'], ['green', 'Green'], ['red', 'Red']]
 const PAPERS = { White: '#ffffff', Cream: '#fbf5e6', Sepia: '#f0e2c4', Green: '#dcebdc', 'Light gray': '#d9dbda', Gray: '#4a4d4c', 'Dark blue': '#17202e', Black: '#000000' }
 const INKS = { Black: '#000000', 'Dark gray': '#3a3d3c', Brown: '#4b3520', 'Dark blue': '#1d3557', 'Light gray': '#c4c8c6', White: '#ffffff', Amber: '#f0c27a', 'Light green': '#a8d5a2' }
-const ui = { theme: 'light', paper: '', ink: '', size: 19, lead: 1.7, width: 42, font: 'Georgia', mode: 'scroll', cols: 2, marks: true, lang: 'English', task: 'translate', extra: '', voice: '', voiceM: '', voiceF: '', voiceBy: {}, cast: true, rate: 1, asked: false, autoNext: true }
+const ui = { theme: 'light', color: 'green', paper: '', ink: '', size: 19, lead: 1.7, width: 42, font: 'Georgia', mode: 'scroll', cols: 2, marks: true, lang: 'English', task: 'translate', extra: '', voice: '', voiceM: '', voiceF: '', voiceBy: {}, cast: true, rate: 1, asked: false, autoNext: true }
 let S = {}, book = null, toc = [], edited = new Set(), ch = 0, orig = false, cache = new Map(), panel = '', tools = null, sel = [], editing = null, token = 0, loadedAt = 0, marks = [], fixes = 0, shownSrc = ''
 
 /* ---------- look ---------- */
 const saveUI = wait(run(() => api('settings', { ui })), 400)
 function look () {
   const r = document.documentElement.style
-  document.body.dataset.theme = ui.theme
+  tint()
   r.setProperty('--size', ui.size + 'px'); r.setProperty('--lead', ui.lead); r.setProperty('--width', ui.width + 'rem'); r.setProperty('--font', fontOf(ui.font))
   $('#view').classList.toggle('pages', ui.mode === 'pages')
   $('#page').classList.toggle('marks', ui.marks)
@@ -18,8 +19,17 @@ function look () {
   const v = $('#view'); v.classList.toggle('ownink', !!ui.ink)
   for (const [k, c] of [['--paper', ui.paper], ['--ink', ui.ink]]) c ? v.style.setProperty(k, c) : v.style.removeProperty(k)
   for (const [k, c] of [['--page', ui.paper], ['--pageink', ui.ink]]) c ? r.setProperty(k, c) : r.removeProperty(k) // for the strip above the page in full screen
-  try { localStorage.theme = ui.theme } catch {}
+  try { localStorage.theme = ui.theme; localStorage.color = ui.color } catch {}
 }
+function tint () { document.body.dataset.theme = ui.theme; document.body.dataset.color = ui.color }
+// The app's color and shade, the same on every screen.
+function setTint (k, v) { ui[k] = v; if (k === 'theme') ui.paper = ui.ink = ''; relook(); if (panel === 'look') drawPanel() }
+const tdot = (color, theme, shade) => { const i = h('i', { className: 'tdot' + (shade ? ' shade' : '') }); i.dataset.color = color; i.dataset.theme = theme; return i }
+const tintSegs = again => [h('div', { className: 'f' }, h('span', {}, 'App color')), seg(COLORS.map(([v, t]) => [v, h('span', {}, tdot(v, ui.theme), t)]), ui.color, v => { setTint('color', v); again() }),
+  h('div', { className: 'f' }, h('span', {}, 'Light or dark')), seg(THEMES, ui.theme, v => { setTint('theme', v); again() })]
+const tintItems = more => ['App color', ...COLORS.map(([v, t]) => [t, () => setTint('color', v), '', tdot(v, ui.theme), ui.color === v]), '',
+  'Light or dark', ...THEMES.map(([v, t]) => [t, () => setTint('theme', v), '', tdot(ui.color, v, true), ui.theme === v]), '', ['Fonts and more…', more]]
+const tintBtn = () => h('button', { className: 'quiet tintb', 'aria-label': 'Theme', title: 'App color, light or dark', 'aria-haspopup': 'menu', onclick: e => popMenu(e.currentTarget, tintItems(appearance)) }, h('i', { className: 'disc' }))
 function relook () { if (!book) { look(); sample(); saveUI(); return } const p = place(); look(); layout(); goBlock(p.block); saveUI() }
 
 /* ---------- library ---------- */
@@ -393,7 +403,7 @@ function contrast () {
   return (ui.paper || ui.ink) && (a + 0.05) / (b + 0.05) < 3 && h('p', { className: 'err' }, 'These two colors are very close, so the text may be hard to read.')
 }
 async function pLook () {
-  return ['Appearance', h('div', { className: 'f' }, h('span', {}, 'Theme')), seg(THEMES, ui.theme, v => { ui.theme = v; ui.paper = ui.ink = ''; relook(); redraw() }),
+  return ['Appearance', ...tintSegs(() => { if (!book) redraw() }),
     colors('Background color', 'paper', PAPERS), colors('Text color', 'ink', INKS), contrast(),
     h('div', { className: 'f' }, h('span', {}, 'Reading')), seg([['scroll', 'Scroll'], ['pages', 'Pages']], ui.mode, v => { const b = book && place().block; ui.mode = v; look(); saveUI(); if (book) load(ch, { block: b }); redraw() }),
     ui.mode === 'pages' && seg([[1, 'One page'], [2, 'Two pages']], ui.cols, v => { ui.cols = v; relook() }),
@@ -625,6 +635,7 @@ $('#where').onclick = toNovel; $('#n-lib').onclick = run(library); $('#n-look').
 $('#track').onclick = e => { const r = e.currentTarget.getBoundingClientRect(); load(Math.min(book.chapters - 1, Math.floor((e.clientX - r.left) / r.width * book.chapters))) }
 view.addEventListener('wheel', () => { nar.hold = Date.now() + 8000 }, { passive: true })
 view.addEventListener('wheel', e => { if (paged() && !e.ctrlKey && !e.metaKey && Math.abs(e.deltaY) > 20 && !view.t) { view.t = setTimeout(() => { view.t = 0 }, 160); turn(e.deltaY > 0 ? 1 : -1) } }, { passive: true })
+for (const w of document.querySelectorAll('.win')) w.before(tintBtn())
 /* ---------- window buttons ---------- */
 // The system draws the title bar, except in full screen, where these take over.
 const icon = d => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 14 14'); s.setAttribute('width', 14); s.setAttribute('height', 14); s.setAttribute('aria-hidden', true); const p = document.createElementNS(s.namespaceURI, 'path'); p.setAttribute('d', d); s.append(p); return s }
@@ -669,7 +680,7 @@ addEventListener('beforeunload', () => { if (pend) navigator.sendBeacon('/api/pr
 const openPath = run(async p => { if ($('#dlg').open) $('#dlg').close(); await flush(); await openBook({ path: p }) })
 
 run(async () => {
-  try { document.body.dataset.theme = localStorage.theme || 'light' } catch {}
+  try { document.body.dataset.theme = localStorage.theme || 'light'; document.body.dataset.color = localStorage.color || 'green' } catch {}
   const [s, start] = await Promise.all([api('settings'), api('startup')])
   Object.assign(ui, s.ui || {}); look()
   window.runtime?.EventsOn('closing', async () => { try { await flush(); await wFlush() } finally { window.runtime.Quit() } }); window.runtime?.EventsOn('open', openPath); drawWin()
