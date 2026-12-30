@@ -22,10 +22,11 @@ type Refined struct {
 	About  *string `json:"about,omitempty"`
 	TOC    []TOC   `json:"toc,omitempty"`
 	Cover  bool    `json:"cover,omitempty"` // a picture of the reader's own
+	Bold   string  `json:"bold,omitempty"`  // see BoldOff
 }
 
 func (r Refined) Empty() bool {
-	return r.Title == nil && r.Author == nil && r.About == nil && len(r.TOC) == 0 && !r.Cover
+	return r.Title == nil && r.Author == nil && r.About == nil && len(r.TOC) == 0 && !r.Cover && r.Bold == ""
 }
 
 // Meta is what the file itself says.
@@ -413,6 +414,13 @@ func (o *Outline) anchors(ch int, blocks []*html.Node) {
 		if t.Ch == ch && t.Block > 0 && t.Block < len(blocks) {
 			a := element("a")
 			SetAttr(a, "id", anchorID+strconv.Itoa(t.Block))
+			if t.Block > 4 || slices.ContainsFunc(o.TOC, func(x TOC) bool { return x.Ch == ch && x.Block < t.Block }) {
+				s := strings.TrimRight(strings.TrimSpace(Attr(blocks[t.Block], "style")), ";")
+				if s != "" {
+					s += ";"
+				}
+				SetAttr(blocks[t.Block], "style", s+"page-break-before:always;break-before:page") // as in the app
+			}
 			blocks[t.Block].InsertBefore(a, blocks[t.Block].FirstChild)
 		}
 	}
