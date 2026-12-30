@@ -15,7 +15,7 @@ Tez Reader is a fast, free and open-source EPUB reader for Windows, Mac and Linu
 - PDF novels are turned into normal flowing text with chapters, so fonts, themes and all the tools below work on them.
 - Each novel has its own page with the cover, a summary and its chapters. **Continue reading** goes to where you stopped.
 - Scroll, or turn pages with one or two pages side by side.
-- Three app colors (Blue, Green, Red) in five shades (Light, Sepia, Gray, Dark, Black) for the whole app, any background and text color, six fonts, and your own text size, line spacing and width.
+- Three app colors (Blue, Green, Red) in five shades (Light, Sepia, Gray, Dark, Black) for the whole app, any background and text color, 14 fonts or a font file of your own, and your own text size, thickness, spacing, indent, alignment and width.
 - In **full screen** the options hide while you read or write. Move the mouse to the top or scroll up, and a small bar in the top middle brings them back.
 - Search inside a novel, bookmarks, notes on selected words and notes for a whole chapter.
 
@@ -39,8 +39,10 @@ Tez Reader is a fast, free and open-source EPUB reader for Windows, Mac and Linu
 ![Previewing a name change across a whole novel](docs/fix-name.png)
 
 ### Tidying up a novel
-- **Update** completes a novel that lacks chapters. Give it a newer file or a link, check which chapters are new, and they go to their right place. Your reading place, notes, name fixes and translations stay, and an update from a file can be taken back.
-- **Refine** finds the chapters of a book that has no table of contents. You check the list, correct it and save.
+- **Update novel** completes a novel that lacks chapters, at the start, in the middle or at the end. The novel's page says which ones are missing. Give it a newer file or a link, check which chapters are new, and they go to their right place. Your reading place, notes, name fixes and translations stay, and an update from a file can be taken back.
+- **Paste chapters** adds a chapter that you copied. It goes to its place by its number, and the next missing number comes by itself. You can also give one chapter other text.
+- Chapters that a website made bold by mistake are shown normally. You can take all bold out of a novel, or make selected words bold or italic.
+- **Refine** finds the chapters of a book that has no table of contents. You check the list, correct it and save, and each chapter then starts on a page of its own.
 - Give any novel a **cover**: your own picture, one from the book, or one that AI makes from the title and summary, with the title and author on it if you like.
 - Change the title, author and summary. AI can write the summary from the opening chapters.
 - **Remove watermarks** takes out lines such as "read it on ..." from one novel or all novels, also when they vary a little. The app suggests lines that look like watermarks, and shows every place before anything goes.
@@ -127,7 +129,7 @@ For Linux on ARM, use the [.deb](https://github.com/LuciferG444/Tez-Reader/relea
 
 1. Click **Open book** and choose an EPUB, PDF or ZIP file, or click **From a link** for a novel on a website.
 2. Select any words to fix them, edit the paragraph, add a note, listen from there or use AI.
-3. Use the buttons at the top for chapters, search, names, notes, AI and appearance. **File**, **Settings** and **Help** are always in the top left corner.
+3. Use the buttons at the top for chapters, search, names, notes, AI and fonts. **File**, **Settings** and **Help** are always in the top left corner. **Help** explains every feature with steps and pictures.
 
 | Key | Action |
 | --- | --- |
@@ -245,7 +247,7 @@ Tez Reader is released under the [MIT license](LICENSE). The libraries it uses k
 
 - [Wails](https://github.com/wailsapp/wails), MIT
 - [PDFium](https://pdfium.googlesource.com/pdfium/), Apache 2.0, through [go-pdfium](https://github.com/klippa-app/go-pdfium), MIT
-- [Literata](https://github.com/googlefonts/literata) typeface, SIL Open Font License 1.1
+- Typefaces, all SIL Open Font License 1.1: [Literata](https://github.com/googlefonts/literata), [Lora](https://github.com/cyrealtype/Lora-Cyrillic), [Merriweather](https://github.com/EbenSorkin/Merriweather4), [Source Serif](https://github.com/adobe-fonts/source-serif), [Open Sans](https://github.com/googlefonts/opensans), [Atkinson Hyperlegible Next](https://github.com/googlefonts/atkinson-hyperlegible-next), [OpenDyslexic](https://abbiecod.es) and [Noto Serif Devanagari](https://github.com/notofonts/devanagari)
 
 The offline voices are not part of this repository. The app downloads them when you ask for them:
 
