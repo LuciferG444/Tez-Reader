@@ -4,7 +4,7 @@ const THEMES = [['light', 'Light'], ['sepia', 'Sepia'], ['gray', 'Gray'], ['dark
 const COLORS = [['blue', 'Blue'], ['green', 'Green'], ['red', 'Red']]
 const PAPERS = { White: '#ffffff', Cream: '#fbf5e6', Sepia: '#f0e2c4', Green: '#dcebdc', 'Light gray': '#d9dbda', Gray: '#4a4d4c', 'Dark blue': '#17202e', Black: '#000000' }
 const INKS = { Black: '#000000', 'Dark gray': '#3a3d3c', Brown: '#4b3520', 'Dark blue': '#1d3557', 'Light gray': '#c4c8c6', White: '#ffffff', Amber: '#f0c27a', 'Light green': '#a8d5a2' }
-const ui = { theme: 'light', color: 'green', paper: '', ink: '', size: 19, lead: 1.7, width: 42, font: 'Georgia', mode: 'scroll', cols: 2, marks: true, lang: 'English', task: 'translate', extra: '', voice: '', voiceM: '', voiceF: '', voiceBy: {}, cast: true, rate: 1, asked: false, autoNext: true }
+const ui = { theme: 'light', color: 'green', paper: '', ink: '', size: 19, lead: 1.7, width: 42, font: 'Georgia', weight: 400, space: 0, para: 0.85, indent: 0, align: 'start', mode: 'scroll', cols: 2, marks: true, lang: 'English', task: 'translate', extra: '', voice: '', voiceM: '', voiceF: '', voiceBy: {}, cast: true, rate: 1, asked: false, autoNext: true }
 let S = {}, book = null, toc = [], edited = new Set(), ch = 0, orig = false, cache = new Map(), panel = '', tools = null, sel = [], editing = null, token = 0, loadedAt = 0, marks = [], fixes = 0, shownSrc = ''
 
 /* ---------- look ---------- */
@@ -13,6 +13,7 @@ function look () {
   const r = document.documentElement.style
   tint()
   r.setProperty('--size', ui.size + 'px'); r.setProperty('--lead', ui.lead); r.setProperty('--width', ui.width + 'rem'); r.setProperty('--font', fontOf(ui.font))
+  r.setProperty('--weight', ui.weight); r.setProperty('--space', ui.space + 'em'); r.setProperty('--para', ui.para + 'em'); r.setProperty('--indent', ui.indent + 'em'); r.setProperty('--align', ui.align)
   $('#view').classList.toggle('pages', ui.mode === 'pages')
   $('#page').classList.toggle('marks', ui.marks)
   r.setProperty('--cols', ui.cols)
@@ -150,7 +151,7 @@ function choose (v) {
 // show opens the text, where the reader stopped or at a chapter.
 function show (v, to) {
   narStop(); nv = null; $('#novel').hidden = true
-  book = { ...v.book, web: v.web, shift: v.shift }; names = v; marks = v.marks; edited = new Set(v.edited); cache.clear(); orig = !!to?.orig; toc = orig ? v.raw : v.toc; sel = []; fixes = v.fixes; shownSrc = ''; voiceLang = ''; artOpen(); drawOrig()
+  book = { ...v.book, bold: v.bold, web: v.web, shift: v.shift }; names = v; marks = v.marks; edited = new Set(v.edited); cache.clear(); orig = !!to?.orig; toc = orig ? v.raw : v.toc; sel = []; fixes = v.fixes; shownSrc = ''; voiceLang = ''; artOpen(); drawOrig()
   $('#library').hidden = true; $('#reader').hidden = false; $('#toc').hidden = true; closePanel()
   if (to?.ch != null) load(to.ch, { frag: to.frag, block: to.block }); else load(Math.min(book.progress.ch, book.chapters - 1), { block: book.progress.block })
   if (edited.size) refreshToc()
@@ -182,7 +183,8 @@ async function load (i, to = {}) {
   page.classList.toggle('long', c.blocks > 400 && ui.mode === 'scroll')
   page.innerHTML = c.html
   if (c.src) { shownSrc = c.src; drawOrig() }
-  if (i < book.chapters - 1 && ui.mode === 'scroll') page.append(h('div', { className: 'endnav' }, h('button', { className: 'main', onclick: () => load(i + 1) }, 'Next chapter')))
+  if (ui.mode === 'scroll') page.append(h('div', { className: 'endnav' }, h('button', { className: 'main', onclick: () => onward() }, 'Next chapter')))
+  parts = partsOf(i); part = to.end ? parts.length - 1 : partAt(to.block || +document.getElementById('x-' + to.frag)?.closest('[data-b]')?.dataset.b || 0)
   drawMarks(); drawPics(); layout()
   if (to.end) goEnd()
   else if (to.frag) { const t = document.getElementById('x-' + to.frag); t ? goEl(t) : goTop() } else if (to.block) goBlock(to.block, to.mark)
@@ -191,6 +193,33 @@ async function load (i, to = {}) {
   $('#view').focus({ preventScroll: true })
   setTimeout(() => { if (my === token && book) { fetchCh(i + 1)?.catch(() => {}); fetchCh(i - 1)?.catch(() => {}) } }, 60)
 }
+/* A file can hold several chapters. Only one of them is shown at a time, so that
+   each starts on a page of its own. parts holds the first paragraph of each. */
+let parts = [0]; let part = 0
+function partsOf (i) {
+  const l = [...new Set(toc.filter(t => t.ch === i).map(t => t.block || 0))].sort((a, b) => a - b).filter(b => $(`#page [data-b="${b}"]`))
+  if (l[0] > 0 && l[0] <= 4) l[0] = 0 // only a line or two above the first chapter, such as the title of the book
+  return l[0] === 0 ? l : [0, ...l]
+}
+const partAt = n => Math.max(0, parts.findLastIndex(b => b <= n))
+function drawPart () {
+  const page = $('#page'); const from = parts[part] || 0; const to = parts[part + 1] ?? Infinity; let b = 0
+  if (parts.length > 1) {
+    const see = e => {
+      let on = false
+      if (e.dataset.b != null) b = +e.dataset.b
+      if (e.dataset.b == null && e.querySelector('[data-b]')) for (const c of e.children) on = see(c) || on
+      else on = b >= from && b < to
+      e.classList.toggle('apart', !on); return on
+    }
+    for (const e of page.children) if (!/\b(endnav|chnote)\b/.test(e.className)) see(e)
+  }
+  page.querySelector('.chnote')?.classList.toggle('apart', part > 0)
+  page.querySelector('.endnav')?.classList.toggle('apart', ch >= book.chapters - 1 && part >= parts.length - 1)
+}
+function showPart (k) { if (k === part || k < 0 || k >= parts.length) return; hideSel(); part = k; drawPart(); layout() }
+function onward () { if (part < parts.length - 1) { showPart(part + 1); goTop(); moved() } else load(ch + 1) }
+function back () { if (part > 0) { showPart(part - 1); goEnd(); moved() } else load(ch - 1, { end: true }) }
 const reload = async () => { const p = place(); await load(ch, { block: p.block }) }
 function changed (chapters) { nar.stale = nar.on; if (chapters) for (const c of chapters) cache.delete(String(c)); else cache.clear() }
 
@@ -200,7 +229,7 @@ const step = () => view.clientWidth
 function layout () {
   document.documentElement.style.setProperty('--gap', (paged() ? Math.max(64, Math.round(view.clientWidth * (ui.cols === 1 ? 0.2 : 0.07))) : 0) + 'px')
 }
-const blocks = () => $('#page').querySelectorAll('[data-b]:not([hidden])')
+const blocks = () => $('#page').querySelectorAll('[data-b]:not([hidden]):not(.apart)')
 function place () {
   const l = blocks(); if (!l.length) return { block: 0, frac: 0 }
   const v = view.getBoundingClientRect()
@@ -208,13 +237,16 @@ function place () {
   let a = 0; let b = l.length - 1
   while (a < b) { const m = (a + b) >> 1; past(l[m]) ? a = m + 1 : b = m }
   const max = paged() ? view.scrollWidth - view.clientWidth : view.scrollHeight - view.clientHeight
-  return { block: +l[a].dataset.b, frac: max > 4 ? Math.min(1, (paged() ? view.scrollLeft : view.scrollTop) / max) : 1 }
+  let frac = max > 4 ? Math.min(1, (paged() ? view.scrollLeft : view.scrollTop) / max) : 1
+  if (parts.length > 1) { const all = $('#page').querySelectorAll('[data-b]').length; frac = Math.min(1, ((parts[part] || 0) + frac * ((parts[part + 1] ?? all) - (parts[part] || 0))) / Math.max(1, all)) }
+  return { block: +l[a].dataset.b, frac }
 }
 function goEl (e) {
   if (paged()) { const x = e.getBoundingClientRect().left - view.getBoundingClientRect().left + view.scrollLeft; view.scrollLeft = Math.floor((x + 2) / step()) * step() } else e.scrollIntoView({ block: 'start' })
 }
 function goBlock (n, mark) {
   const e = $(`#page [data-b="${n}"]`); if (!e) return goTop()
+  showPart(partAt(n)); if (n === parts[part] && !mark) return goTop()
   goEl(e)
   if (!paged() && n > 0) view.scrollTop -= mark ? 120 : 12
   if (mark) { e.classList.add('hit'); setTimeout(() => e.classList.remove('hit'), 2500) }
@@ -225,9 +257,9 @@ function turn (d) {
   nar.hold = Date.now() + 8000
   if (paged()) {
     const x = view.scrollLeft + d * step()
-    if (d > 0 && x >= view.scrollWidth - 4) load(ch + 1); else if (d < 0 && view.scrollLeft < 4) load(ch - 1, { end: true }); else { view.scrollLeft = Math.round(x / step()) * step(); moved() }
-  } else if (d > 0 && view.scrollTop + view.clientHeight >= view.scrollHeight - 4) load(ch + 1)
-  else if (d < 0 && view.scrollTop < 4) load(ch - 1, { end: true })
+    if (d > 0 && x >= view.scrollWidth - 4) onward(); else if (d < 0 && view.scrollLeft < 4) back(); else { view.scrollLeft = Math.round(x / step()) * step(); moved() }
+  } else if (d > 0 && view.scrollTop + view.clientHeight >= view.scrollHeight - 4) onward()
+  else if (d < 0 && view.scrollTop < 4) back()
   else view.scrollTop += d * (view.clientHeight - 60)
 }
 let pend = null; let shownToc = null
@@ -237,20 +269,21 @@ function moved () {
   if (!book) return
   const p = place(); const f = (ch + p.frac) / book.chapters
   $('#track i').style.width = f * 100 + '%'
-  $('#pct').textContent = `${ch + 1} / ${book.chapters}  ·  ${(f * 100).toFixed(1)}%`
+  const many = parts.length > 1 && toc.length > book.chapters
+  $('#pct').textContent = `${many ? tocAt(ch, p.block) + 1 || 1 : ch + 1} / ${many ? toc.length : book.chapters}  ·  ${(f * 100).toFixed(1)}%`
   pend = { b: book.id, ch, block: p.block, frac: f, shift: book.shift }; saveP()
   $('#b-mark').setAttribute('aria-pressed', !!here())
   const t = current(); if (t !== shownToc) { shownToc = t; header(); markToc() }
 }
 let raf; view.addEventListener('scroll', () => { hideSel(); cancelAnimationFrame(raf); raf = requestAnimationFrame(moved) }, { passive: true })
-let rs; new ResizeObserver(() => { if (!book) return; const b = pend?.block ?? place().block; cancelAnimationFrame(rs); rs = requestAnimationFrame(() => { if (paged()) { layout(); goBlock(b) } }) }).observe(view)
+let rs; new ResizeObserver(() => { if (!book) return; const b = pend?.block ?? place().block; const was = loadedAt; cancelAnimationFrame(rs); rs = requestAnimationFrame(() => { if (paged()) { layout(); goBlock(was === loadedAt ? b : pend?.block ?? place().block) } }) }).observe(view)
 // Several chapters can stand in one file, so the paragraph counts as well.
 function tocAt (c, b) { let r = -1; for (let i = 0; i < toc.length; i++) { if (toc[i].ch < c || toc[i].ch === c && (toc[i].block || 0) <= b) r = i; else if (toc[i].ch > c) break } return r }
 function current () { return toc[tocAt(ch, pend?.block ?? place().block)] }
 // step to the next or previous chapter, which may be in the same file.
 function chapterBy (d) {
   const i = tocAt(ch, place().block); const t = toc[i + d]
-  if (t && t.ch === ch && (t.block || i >= 0 && toc[i].block)) goBlock(t.block || 0); else if (d < 0 && toc[i]?.block) goTop(); else load(ch + d)
+  if (t && t.ch === ch && (t.block || i >= 0 && toc[i].block)) { goBlock(t.block || 0); moved() } else if (d < 0 && toc[i]?.block) { goBlock(0); moved() } else load(ch + d)
 }
 function header () { if (!book) return; const t = current(); $('#where').textContent = book.title + (t ? '  ·  ' + t.title : ''); const i = tocAt(ch, pend?.block ?? 0); $('#prev').disabled = ch === 0 && i < 1; $('#next').disabled = ch >= book.chapters - 1 && (i < 0 || !toc[i + 1]) }
 
@@ -260,7 +293,7 @@ function drawToc () {
   const twice = new Set(toc.filter((t, i) => i && toc[i - 1].ch === t.ch).map(t => t.ch)) // files with several chapters
   const fill = q => {
     q = q.toLowerCase()
-    list.replaceChildren(...toc.filter(t => !q || t.title.toLowerCase().includes(q)).map(t => { const r = h('button', { className: 'row' + (edited.has(t.ch) && !twice.has(t.ch) ? ' ed' : ''), title: t.title, onclick: () => t.ch === ch && t.block ? goBlock(t.block) : load(t.ch, { frag: t.frag, block: t.block }) }, t.title); r.style.paddingLeft = 14 + t.level * 14 + 'px'; r.dataset.c = t.ch + ':' + (t.block || 0); return r }))
+    list.replaceChildren(...toc.filter(t => !q || t.title.toLowerCase().includes(q)).map(t => { const r = h('button', { className: 'row' + (edited.has(t.ch) && !twice.has(t.ch) ? ' ed' : ''), title: t.title, onclick: () => t.ch === ch && t.block ? (goBlock(t.block), moved()) : load(t.ch, { frag: t.frag, block: t.block }) }, t.title); r.style.paddingLeft = 14 + t.level * 14 + 'px'; r.dataset.c = t.ch + ':' + (t.block || 0); return r }))
     markToc()
   }
   box.replaceChildren(h('input', { type: 'text', placeholder: 'Find a chapter', value: old, oninput: e => fill(e.target.value) }), list)
@@ -299,20 +332,63 @@ function selected () {
   }
   return { text: s.toString().trim(), blocks: l, at, rect: r.getBoundingClientRect() }
 }
+/* Bold and italic by hand. The words are read as they look, so the text that is
+   saved says all about them. */
+function runsOf (e) {
+  const base = +getComputedStyle($('#page')).fontWeight || 400; const l = []; let at = 0
+  const walk = (n, tags) => {
+    for (const c of n.childNodes) {
+      if (c.nodeType === 3) {
+        if (!c.data) continue
+        const s = getComputedStyle(c.parentNode); l.push({ n: c, at, text: c.data, b: +s.fontWeight >= 600 && +s.fontWeight > base, i: s.fontStyle === 'italic', tags }); at += c.data.length
+      } else if (c.nodeType === 1) {
+        const t = c.tagName.toLowerCase()
+        if (t === 'br') l.push({ br: true }); else if (t !== 'rt' && t !== 'rp') walk(c, /^(sup|sub|u|s)$/.test(t) ? [...tags, t] : tags)
+      }
+    }
+  }
+  walk(e, []); return l
+}
+const spanIn = (e, r) => { // where a selection starts and ends in a paragraph, in characters
+  const q = document.createRange(); q.selectNodeContents(e); const all = q.toString().length; const a = e.contains(r.startContainer) ? (q.setEnd(r.startContainer, r.startOffset), q.toString().length) : 0
+  q.selectNodeContents(e); return [a, e.contains(r.endContainer) ? (q.setEnd(r.endContainer, r.endOffset), q.toString().length) : all]
+}
+const pickedText = () => { const s = getSelection(); if (!s.rangeCount || s.isCollapsed) return []; const r = s.getRangeAt(0); return [...blocks()].filter(e => r.intersectsNode(e)).map(e => ({ e, n: +e.dataset.b, span: spanIn(e, r) })).filter(x => x.span[1] > x.span[0]) }
+const isAll = k => { let any = false; for (const x of pickedText()) for (const r of runsOf(x.e)) if (!r.br && r.at < x.span[1] && r.at + r.text.length > x.span[0] && r.text.trim()) { if (!r[k]) return false; any = true } return any }
+const format = run(async k => {
+  if (!book || orig || editing) return
+  const l = pickedText(); if (!l.length) return
+  const on = !isAll(k)
+  const items = l.map(x => {
+    const out = []
+    for (const r of runsOf(x.e)) {
+      if (r.br) { out.push({ br: true }); continue }
+      const cut = [0, Math.min(Math.max(x.span[0] - r.at, 0), r.text.length), Math.min(Math.max(x.span[1] - r.at, 0), r.text.length), r.text.length]
+      for (let j = 0; j < 3; j++) if (cut[j + 1] > cut[j]) { const p = { ...r, text: r.text.slice(cut[j], cut[j + 1]) }; if (j === 1) p[k] = on; const o = out.at(-1); if (o && !o.br && o.b === p.b && o.i === p.i && o.tags.join() === p.tags.join()) o.text += p.text; else out.push(p) }
+    }
+    return { block: x.n, text: out.map(p => { if (p.br) return '<br>'; const t = p.text.replace(/[ \n\t\r]+/g, ' '); const w = [p.b && 'b', p.i && 'i', ...p.tags].filter(Boolean); return t.trim() ? w.map(z => `<${z}>`).join('') + t + w.reverse().map(z => `</${z}>`).join('') : t }).join('') }
+  })
+  await api('format', { b: book.id, ch, items }); const y = view.scrollTop; edited.add(ch); changed([ch]); await reload(); if (!paged()) view.scrollTop = y
+  // The same words stay selected, so that one can go on.
+  const spot = (n, at) => { let c = at; const w = document.createTreeWalker($(`#page [data-b="${n}"]`), 4); let t; let last; while ((t = w.nextNode())) { last = t; if (c <= t.length) return [t, c]; c -= t.length } return [last, last?.length || 0] }
+  const a = spot(l[0].n, l[0].span[0]); const z = spot(l.at(-1).n, l.at(-1).span[1]); if (a[0] && z[0]) { getSelection().setBaseAndExtent(...a, ...z); showSel() }
+  refreshToc()
+})
 function hideSel () { $('#seltools').hidden = true }
 document.addEventListener('mouseup', e => {
   if (inWriter || e.target.closest('#seltools,dialog,.side,.chnote')) return
-  setTimeout(() => {
+  setTimeout(showSel, 0)
+})
+function showSel () {
     const s = book && !editing && !orig && selected(); const t = $('#seltools')
     if (!s || !s.text) return hideSel()
     const short = s.text.length <= 80 && !s.text.includes('\n')
     const go = (mode) => () => { sel = s.blocks; hideSel(); if (mode) { ui.task = mode; saveUI() } aiScope = 'sel'; openPanel('ai') }
-    t.replaceChildren(...[short && h('button', { onclick: () => { hideSel(); fixWord({ find: s.text }) } }, 'Fix word'), h('button', { onclick: () => { hideSel(); startEdit(s.blocks[0]) } }, 'Edit'), h('button', { title: 'Take these words out everywhere, such as a line that a website added', onclick: () => { hideSel(); const p = $(`#page [data-b="${s.blocks[0]}"]`).textContent.trim().length; cutBox({ find: s.text.replace(/\n+/g, '\n'), line: s.text.length >= p * 0.8 }) } }, 'Remove'), h('button', { onclick: () => { hideSel(); editNote({ ch, ...s.at, quote: s.text.replace(/\s+/g, ' ') }) } }, 'Note'), h('button', { title: 'Read aloud from here', onclick: () => { hideSel(); narStart(ch, s.blocks[0]) } }, 'Listen'), ui.cast && h('button', { title: 'Choose who says this line', onclick: () => { hideSel(); speakerOf(s.blocks) } }, 'Speaker'), h('button', { onclick: go('translate') }, 'Translate'), h('button', { title: 'Make a picture of this scene', onclick: () => { hideSel(); artScene(s.blocks) } }, 'Picture'), h('button', { onclick: go('fix') }, 'Improve with AI'), edited.has(ch) && h('button', { onclick: run(async () => { hideSel(); for (const b of s.blocks) await api('revert', { b: book.id, ch, block: b }); changed([ch]); await reload(); refreshToc() }) }, 'Undo changes')].filter(Boolean))
+    t.replaceChildren(...[short && h('button', { onclick: () => { hideSel(); fixWord({ find: s.text }) } }, 'Fix word'), h('button', { onclick: () => { hideSel(); startEdit(s.blocks[0]) } }, 'Edit'), ...[['b', 'B', 'Bold'], ['i', 'I', 'Italic']].map(([k, t, n]) => { const on = isAll(k); return h('button', { className: 'fmt-' + k, title: `${on ? 'Take off ' + n.toLowerCase() : n} (${keyName('Ctrl+' + t)})`, 'aria-label': n, 'aria-pressed': String(on), onclick: () => format(k) }, t) }), h('button', { title: 'Take these words out everywhere, such as a line that a website added', onclick: () => { hideSel(); const p = $(`#page [data-b="${s.blocks[0]}"]`).textContent.trim().length; cutBox({ find: s.text.replace(/\n+/g, '\n'), line: s.text.length >= p * 0.8 }) } }, 'Remove'), h('button', { onclick: () => { hideSel(); editNote({ ch, ...s.at, quote: s.text.replace(/\s+/g, ' ') }) } }, 'Note'), h('button', { title: 'Read aloud from here', onclick: () => { hideSel(); narStart(ch, s.blocks[0]) } }, 'Listen'), ui.cast && h('button', { title: 'Choose who says this line', onclick: () => { hideSel(); speakerOf(s.blocks) } }, 'Speaker'), h('button', { onclick: go('translate') }, 'Translate'), h('button', { title: 'Make a picture of this scene', onclick: () => { hideSel(); artScene(s.blocks) } }, 'Picture'), h('button', { onclick: go('fix') }, 'Improve with AI'), edited.has(ch) && h('button', { onclick: run(async () => { hideSel(); for (const b of s.blocks) await api('revert', { b: book.id, ch, block: b }); changed([ch]); await reload(); refreshToc() }) }, 'Undo changes')].filter(Boolean))
     t.hidden = false
     t.style.left = Math.max(8, Math.min(innerWidth - t.offsetWidth - 8, s.rect.left + s.rect.width / 2 - t.offsetWidth / 2)) + 'px'
     t.style.top = (s.rect.top > 100 ? s.rect.top - t.offsetHeight - 8 : Math.min(innerHeight - 60, s.rect.bottom + 8)) + 'px'
-  }, 0)
-})
+}
 
 /* ---------- edit a paragraph ---------- */
 function inline (n) {
@@ -386,7 +462,7 @@ function openPanel (p) {
 const drawPanel = run(async () => { const p = panel; const k = await ({ search: pSearch, names: pNames, notes: pNotes, art: pArt, ai: pAI, look: pLook, voice: pVoice })[p](); if (panel === p) $('#panel').replaceChildren(h('h2', {}, k[0], h('button', { className: 'quiet', title: 'Close', onclick: () => openPanel(p) }, '✕')), ...k.slice(1).filter(Boolean)) })
 const field = (label, el) => h('label', { className: 'f' }, h('span', {}, label), el)
 const seg = (opts, val, on) => { const d = h('div', { className: 'seg' }); const draw = () => d.replaceChildren(...opts.map(([v, t]) => h('button', { type: 'button', 'aria-pressed': String(v === val), onclick: () => { val = v; draw(); on(v) } }, t))); draw(); return d }
-const range = (label, k, min, max, st) => field(label, h('input', { type: 'range', min, max, step: st, value: ui[k], oninput: e => { ui[k] = +e.target.value; relook() } }))
+const range = (label, k, min, max, st, say) => { const o = h('output', {}, say(ui[k])); return h('label', { className: 'f' }, h('span', {}, label, o), h('input', { type: 'range', min, max, step: st, value: ui[k], oninput: e => { ui[k] = +e.target.value; o.textContent = say(ui[k]); relook() } })) }
 
 const hex = c => { const m = c.match(/\d+/g); return c[0] === '#' ? c : '#' + m.slice(0, 3).map(x => (+x).toString(16).padStart(2, '0')).join('') }
 const shown = k => hex(ui[k] || (k === 'paper' ? getComputedStyle(view).backgroundColor : getComputedStyle($('#page')).color))
@@ -403,12 +479,11 @@ function contrast () {
   return (ui.paper || ui.ink) && (a + 0.05) / (b + 0.05) < 3 && h('p', { className: 'err' }, 'These two colors are very close, so the text may be hard to read.')
 }
 async function pLook () {
-  return ['Appearance', ...tintSegs(() => { if (!book) redraw() }),
+  return ['Font and colors', ...fontPart(), h('h3', {}, 'Page'),
+    ...tintSegs(() => { if (!book) redraw() }),
     colors('Background color', 'paper', PAPERS), colors('Text color', 'ink', INKS), contrast(),
     h('div', { className: 'f' }, h('span', {}, 'Reading')), seg([['scroll', 'Scroll'], ['pages', 'Pages']], ui.mode, v => { const b = book && place().block; ui.mode = v; look(); saveUI(); if (book) load(ch, { block: b }); redraw() }),
     ui.mode === 'pages' && seg([[1, 'One page'], [2, 'Two pages']], ui.cols, v => { ui.cols = v; relook() }),
-    field('Font', h('select', { onchange: e => { ui.font = e.target.value; relook() } }, Object.keys(FONTS).map(f => h('option', { selected: f === ui.font }, f)))),
-    range('Text size', 'size', 13, 34, 1), range('Line spacing', 'lead', 1.2, 2.4, 0.05), ui.mode === 'scroll' && range('Text width', 'width', 26, 80, 1),
     check('Mark changed paragraphs in the margin', ui.marks, v => { ui.marks = v; look(); saveUI() })]
 }
 let lastQ = ''
@@ -608,7 +683,7 @@ const libLook = run(async () => {
   dialog(false, h('h2', {}, t), h('p', { id: 'sample' }, 'This is how your novels will look.'), ...k, h('div', { className: 'acts', style: 'margin-top:14px' }, h('button', { className: 'main', onclick: () => $('#dlg').close() }, 'Done')))
   sample()
 })
-// The library has no open page, so its Appearance dialog shows a sample line.
+// The library has no open page, so its Font dialog shows a sample line.
 function sample () { const e = $('#sample'); if (e) { e.style.background = shown('paper'); e.style.color = shown('ink') } }
 const exportBook = run(async (id = book.id) => { toast('Saving…'); const v = await api('export', { b: id }); toast(v ? 'Saved to ' + v.path : 'Not saved.') })
 
@@ -666,14 +741,14 @@ document.addEventListener('keydown', e => {
   if (!book || $('#dlg').open) return
   if (editing) { if (e.key === 'Escape') stopEdit(false); else if (e.key === 'Enter' && ctrl(e)) { e.preventDefault(); stopEdit(true) } return }
   if (ctrl(e)) {
-    const f = { f: () => { if (panel !== 'search') openPanel('search'); else $('#panel input').focus() }, '=': () => zoom(1), '+': () => zoom(1), '-': () => zoom(-1), arrowright: () => chapterBy(1), arrowleft: () => chapterBy(-1) }[e.key.toLowerCase()]
+    const f = { f: () => { if (panel !== 'search') openPanel('search'); else $('#panel input').focus() }, '=': () => zoom(1), '+': () => zoom(1), '-': () => zoom(-1), b: () => format('b'), i: () => format('i'), arrowright: () => chapterBy(1), arrowleft: () => chapterBy(-1) }[e.key.toLowerCase()]
     if (f && !(e.target.matches('input,textarea') && e.key.startsWith('Arrow'))) { e.preventDefault(); f() }
     return
   }
   if (e.target.matches('input,textarea,select')) { if (e.key === 'Escape') e.target.blur(); return }
   if (e.altKey || e.metaKey || e.ctrlKey || (e.target.matches('button') && (e.key === ' ' || e.key === 'Enter'))) return
   if (e.repeat && (paged() ? view.scrollLeft + view.clientWidth >= view.scrollWidth - 4 || view.scrollLeft < 4 : view.scrollTop + view.clientHeight >= view.scrollHeight - 4 || view.scrollTop < 4) && Date.now() - loadedAt < 700) { e.preventDefault(); return }
-  const f = { ArrowRight: () => turn(1), ArrowLeft: () => turn(-1), PageDown: () => turn(1), PageUp: () => turn(-1), ' ': () => turn(e.shiftKey ? -1 : 1), Home: goTop, End: goEnd, ArrowDown: () => paged() ? turn(1) : (view.scrollTop += 60), ArrowUp: () => paged() ? turn(-1) : (view.scrollTop -= 60), Escape: () => panel ? openPanel(panel) : !$('#toc').hidden ? toggleToc() : run(library)(), c: toggleToc, o: toggleOrig, n: () => openPanel('names'), l: narToggle, s: () => narSkip(1), w: () => narSkip(-1), m: () => openPanel('notes'), b: toggleMark, a: () => openPanel('ai'), i: () => openPanel('art'), h: toNovel }[e.key.length === 1 ? e.key.toLowerCase() : e.key]
+  const f = { ArrowRight: () => turn(1), ArrowLeft: () => turn(-1), PageDown: () => turn(1), PageUp: () => turn(-1), ' ': () => turn(e.shiftKey ? -1 : 1), Home: goTop, End: goEnd, ArrowDown: () => paged() ? turn(1) : (view.scrollTop += 60), ArrowUp: () => paged() ? turn(-1) : (view.scrollTop -= 60), Escape: () => panel ? openPanel(panel) : !$('#toc').hidden ? toggleToc() : run(library)(), c: toggleToc, o: toggleOrig, n: () => openPanel('names'), l: narToggle, s: () => narSkip(1), w: () => narSkip(-1), m: () => openPanel('notes'), b: toggleMark, a: () => openPanel('ai'), i: () => openPanel('art'), f: () => openPanel('look'), h: toNovel }[e.key.length === 1 ? e.key.toLowerCase() : e.key]
   if (f) { e.preventDefault(); f() }
 })
 addEventListener('beforeunload', () => { if (pend) navigator.sendBeacon('/api/progress', JSON.stringify(pend)) })
@@ -682,7 +757,7 @@ const openPath = run(async p => { if ($('#dlg').open) $('#dlg').close(); await f
 run(async () => {
   try { document.body.dataset.theme = localStorage.theme || 'light'; document.body.dataset.color = localStorage.color || 'green' } catch {}
   const [s, start] = await Promise.all([api('settings'), api('startup')])
-  Object.assign(ui, s.ui || {}); look()
+  Object.assign(ui, s.ui || {}); await loadFonts().catch(() => {}); look()
   window.runtime?.EventsOn('closing', async () => { try { await flush(); await wFlush() } finally { window.runtime.Quit() } }); window.runtime?.EventsOn('open', openPath); drawWin()
   if (start) await openPath(start)
   if (!book && !nv) await (ui.room === 'writer' ? enterWriter() : library())

@@ -5,6 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width">
 <title>Tez Reader</title>
+<link rel="stylesheet" href="fonts.css">
 <link rel="stylesheet" href="app.css">
 <link rel="stylesheet" href="write.css">
 </head>
@@ -18,7 +19,7 @@
     <button id="lib-names" class="quiet" title="Word and name fixes for all novels">Names</button>
     <button id="lib-voice" class="quiet" title="Voices for reading aloud">Voices</button>
     <button id="lib-ai" class="quiet" title="Set up AI tools for translation and editing">AI</button>
-    <button id="lib-look" class="quiet" title="Theme, colors, text size and font">Aa</button>
+    <button id="lib-look" class="quiet" title="Font, text size, spacing and colors">Font</button>
     <button id="lib-web" title="Get a novel from its page on a website">From a link</button>
     <button id="lib-open" class="main">Open book</button>
     <span class="win"></span>
@@ -38,7 +39,7 @@
     <div id="n-title" class="grow"></div>
     <span id="n-orig"></span>
     <button id="n-more" class="quiet" aria-haspopup="menu">Options</button>
-    <button id="n-look" class="quiet" title="Theme, colors, text size and font">Aa</button>
+    <button id="n-look" class="quiet" title="Font, text size, spacing and colors">Font</button>
     <span class="win"></span>
   </header>
   <div id="n-body"></div>
@@ -57,7 +58,7 @@
     <button id="b-notes" class="quiet" title="Bookmarks and notes (M)">Notes</button>
     <button id="b-art" class="quiet" title="Pictures of scenes and characters (I)">Pictures</button>
     <button id="b-ai" class="quiet" title="Translate or edit with AI (A)">AI</button>
-    <button id="b-look" class="quiet" title="Text size, font and theme">Aa</button>
+    <button id="b-look" class="quiet" title="Font, text size, spacing and colors (F)">Font</button>
     <span class="win"></span>
   </header>
   <div id="stage">
@@ -125,10 +126,12 @@
 <script src="cover.js"></script>
 <script src="novel.js"></script>
 <script src="refine.js"></script>
+<script src="fonts.js"></script>
 <script src="app.js"></script>
 <script src="menu.js"></script>
 <script src="web.js"></script>
 <script src="update.js"></script>
+<script src="paste.js"></script>
 <script src="full.js"></script>
 </body>
 </html>
